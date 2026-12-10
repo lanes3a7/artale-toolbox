@@ -47,7 +47,7 @@ public sealed class AccCalculatorForm : Form
     private readonly Label _acc100 = NewValue();
     private readonly Label _current = NewValue();
     private readonly Label _sameAccLevel = NewProjection();
-    private readonly Label _allDexLevel = NewProjection();
+    private readonly Label _allPointsLevel = NewProjection();
     private readonly Label _shortfall = new()
     {
         AutoSize = true,
@@ -76,7 +76,7 @@ public sealed class AccCalculatorForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = PageBack;
         Font = new Font("Microsoft JhengHei UI", 10);
-        ClientSize = new Size(660, 720);
+        ClientSize = new Size(660, 750);
 
         var root = new TableLayoutPanel
         {
@@ -200,7 +200,7 @@ public sealed class AccCalculatorForm : Form
         AddRow(grid, ref row, "目前命中", _current);
         AddSpan(grid, ref row, _shortfall);
         AddSpan(grid, ref row, _sameAccLevel);
-        AddSpan(grid, ref row, _allDexLevel);
+        AddSpan(grid, ref row, _allPointsLevel);
         grid.RowCount = row + 1;
         SetRowStyle(grid, row, new RowStyle(SizeType.Percent, 100)); // 最後一列吸收多餘高度，內容靠上
 
@@ -370,11 +370,11 @@ public sealed class AccCalculatorForm : Form
         UpdateLevelProjection(type, r.Rate >= 100);
     }
 
-    /// <summary>還沒 100% 命中時，估算升到幾級可以 100% 命中：維持目前命中，以及（物理）升級點數全點敏捷。</summary>
+    /// <summary>還沒 100% 命中時，估算升到幾級可以 100% 命中：維持目前命中，以及升級點數全點敏捷（物理）或全點智力（魔法）。</summary>
     private void UpdateLevelProjection(AttackType type, bool reached)
     {
         _sameAccLevel.Visible = !reached;
-        _allDexLevel.Visible = !reached && type == AttackType.Physical;
+        _allPointsLevel.Visible = !reached;
         if (reached)
             return;
 
@@ -395,7 +395,12 @@ public sealed class AccCalculatorForm : Form
         if (type == AttackType.Physical)
         {
             int? dex = AccMath.LevelFor100(type, level, main, luk, monLevel, avoid, AccMath.AccPerLevelAllDex);
-            _allDexLevel.Text = $"● 全點敏捷（每級 +{AccMath.AccPerLevelAllDex} 命中）：{Describe(dex)}";
+            _allPointsLevel.Text = $"● 全點敏捷（每級 +{AccMath.AccPerLevelAllDex} 命中）：{Describe(dex)}";
+        }
+        else
+        {
+            int? intLevel = AccMath.LevelFor100(type, level, main, luk, monLevel, avoid, AccMath.IntPerLevelAllInt);
+            _allPointsLevel.Text = $"● 全點智力（每級 +{AccMath.IntPerLevelAllInt}）：{Describe(intLevel)}";
         }
     }
 

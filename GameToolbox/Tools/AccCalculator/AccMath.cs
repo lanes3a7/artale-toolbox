@@ -48,16 +48,19 @@ public static class AccMath
     /// <summary>物理：每升一級得 5 點能力值，每點敏捷 +0.8 命中，全點敏捷每級 +4 命中。</summary>
     public const int AccPerLevelAllDex = 4;
 
+    /// <summary>魔法：每升一級得 5 點能力值，全點智力每級 +5 智力（魔法命中＝智力÷10 無條件捨去，約每 2 級 +1）。</summary>
+    public const int IntPerLevelAllInt = 5;
+
     /// <summary>
     /// 從目前等級往上找第一個能 100% 命中的等級；200 級內達不到回傳 null。
     /// 角色等級越高，與怪物的等級差越小，需要的命中就越少（追平怪物等級後不再減少）。
     /// </summary>
-    /// <param name="accPerLevel">每升一級增加的命中（物理）；0 表示維持目前數值。</param>
-    public static int? LevelFor100(AttackType type, int charLevel, int mainStat, int luk, int monLevel, int monAvoid, int accPerLevel = 0)
+    /// <param name="mainStatPerLevel">每升一級 mainStat 增加多少（物理為命中、魔法為智力）；0 表示維持目前數值。</param>
+    public static int? LevelFor100(AttackType type, int charLevel, int mainStat, int luk, int monLevel, int monAvoid, int mainStatPerLevel = 0)
     {
         for (int level = charLevel; level <= MaxCharLevel; level++)
         {
-            int main = mainStat + accPerLevel * (level - charLevel);
+            int main = mainStat + mainStatPerLevel * (level - charLevel);
             if (Compute(type, level, main, luk, monLevel, monAvoid).Rate >= 100)
                 return level;
         }

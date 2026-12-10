@@ -33,7 +33,11 @@ public static class StatScanner
             .Distinct();
 
     /// <param name="fields">需要的欄位；全部找到就提早結束，省下再次辨識的時間。</param>
-    public static async Task<ScanResult> ScanAsync(Bitmap shot, IReadOnlyCollection<StatField>? fields = null)
+    /// <param name="expToNext">
+    /// 等級經驗值表（某等級升級所需經驗）。有給才會讀畫面下方狀態列的「LV.143」與「58430197[57.64%]」：
+    /// 狀態列沒有升級所需經驗，要靠經驗表驗算百分比。
+    /// </param>
+    public static async Task<ScanResult> ScanAsync(Bitmap shot, IReadOnlyCollection<StatField>? fields = null, Func<int, long>? expToNext = null)
     {
         fields ??= new[] { StatField.Level, StatField.Accuracy, StatField.Int, StatField.Luk, StatField.Exp };
         int? level = null, acc = null, intValue = null, lukValue = null;
@@ -42,6 +46,7 @@ public static class StatScanner
         // 投票紀錄跨倍率累積：同一個數字在不同倍率的整張圖或不同切法讀到兩次就採用
         var levelVotes = new Dictionary<int, int>();
         var accVotes = new Dictionary<int, int>();
+        var hudVotes = new Dictionary<(int, long), int>();
         bool Need(StatField f, object? v) => fields.Contains(f) && v is null;
 
         foreach (double scale in FullPageScales(shot.Width))
@@ -55,6 +60,17 @@ public static class StatScanner
                 (intValue, lukValue) = await ReadIntLukAsync(shot, lines);
             if (Need(StatField.Exp, exp))
                 exp = await ReadExpAsync(shot, lines, expVotes);
+
+            // 角色資料視窗沒開時，改讀畫面下方的狀態列（等級與經驗值條）
+            if (expToNext is not null && (Need(StatField.Exp, exp) || (Need(StatField.Level, level) && fields.Contains(StatField.Exp))))
+            {
+                if (await ReadHudAsync(shot, lines, expToNext, hudVotes) is var (hudLevel, hudExp))
+                {
+                    level ??= hudLevel;
+                    if (level == hudLevel)
+                        exp ??= (hudExp, expToNext(hudLevel));
+                }
+            }
 
             if (!Need(StatField.Level, level) && !Need(StatField.Accuracy, acc) &&
                 !Need(StatField.Int, intValue) && !Need(StatField.Luk, lukValue) && !Need(StatField.Exp, exp))
@@ -159,6 +175,84 @@ public static class StatScanner
             {
                 Rectangle.Round(new RectangleF(b.X - h * 0.4f, cy - h * 0.8f, b.Width + h * 2f, h * 1.6f)),
                 Rectangle.Round(new RectangleF(b.X - h * 0.6f, cy - h * 1.0f, b.Width + h * 3f, h * 2.0f)),
+            };
+            foreach (var variant in Variants)
+            foreach (var cell in cells)
+            {
+                if (Vote(await OcrReader.ReadAsync(shot, cell, variant)) is { } v)
+                    return v;
+            }
+        }
+        return null;
+    }
+
+    // ───────────── 畫面下方狀態列（LV.143、58430197[57.64%]） ─────────────
+
+    /// <summary>經驗值條：開頭是目前經驗，後面接百分比。中括號與小數點常讀壞，所以只要求開頭數字與結尾「數字%」。</summary>
+    private static readonly Regex HudExpPattern = new(@"^(\d{1,12})\D.*?(\d{2,4})%", RegexOptions.Compiled);
+
+    /// <summary>等級：「LV.143」常被讀成「山.143」「LⅥ143」「LV·143」。</summary>
+    private static readonly Regex HudLevelPattern = new(@"^[L山1][^\d]{1,3}(\d{1,3})$", RegexOptions.Compiled);
+
+    /// <summary>
+    /// 讀狀態列的等級與目前經驗。狀態列只有「目前經驗[百分比]」，所以用經驗表算出百分比，
+    /// 和畫面上百分比的末幾位比對：等級或經驗任一讀錯都對不上。再加上兩次讀到相同結果才採用。
+    /// </summary>
+    private static async Task<(int Level, long Exp)?> ReadHudAsync(Bitmap shot, IReadOnlyList<OcrLine> lines, Func<int, long> expToNext, Dictionary<(int, long), int> votes)
+    {
+        foreach (var expLine in lines.Where(l => l.Text.Contains('%') && HudExpPattern.IsMatch(l.Text)))
+        {
+            var eb = expLine.Bounds;
+            float h = eb.Height;
+
+            // 等級在經驗值條的上方、左右相差不遠
+            var levelLines = lines.Where(l => HudLevelPattern.IsMatch(l.Text)
+                && l.Bounds.Bottom <= eb.Y + h * 0.5f && l.Bounds.Y > eb.Y - h * 8
+                && l.Bounds.X > eb.X - h * 12 && l.Bounds.X < eb.Right + h * 4).ToList();
+            if (levelLines.Count == 0)
+                continue;
+
+            var levels = new HashSet<int>();
+            foreach (var line in levelLines)
+            {
+                levels.Add(int.Parse(HudLevelPattern.Match(line.Text).Groups[1].Value));
+                var lb = line.Bounds;
+                var cell = Rectangle.Round(new RectangleF(lb.X - lb.Height * 0.4f, lb.Y - lb.Height * 0.3f, lb.Width + lb.Height * 0.8f, lb.Height * 1.6f));
+                foreach (var variant in Variants)
+                {
+                    var m = HudLevelPattern.Match(OcrReader.Normalize(await OcrReader.ReadAsync(shot, cell, variant)));
+                    if (m.Success) levels.Add(int.Parse(m.Groups[1].Value));
+                }
+            }
+
+            (int, long)? Vote(string text)
+            {
+                var m = HudExpPattern.Match(OcrReader.Normalize(text));
+                if (!m.Success || !long.TryParse(m.Groups[1].Value, out long cur))
+                    return null;
+                string pctTail = m.Groups[2].Value;
+                foreach (int lv in levels)
+                {
+                    long need = expToNext(lv);
+                    if (lv is < 1 or > 250 || need <= 0 || cur >= need)
+                        continue;
+                    // 百分比到小數第二位，遊戲可能捨去或四捨五入，兩種都接受
+                    long floor = cur * 10000 / need;
+                    long round = (cur * 10000 + need / 2) / need;
+                    if (!floor.ToString().EndsWith(pctTail) && !round.ToString().EndsWith(pctTail))
+                        continue;
+                    var key = (lv, cur);
+                    votes[key] = votes.GetValueOrDefault(key) + 1;
+                    if (votes[key] >= 2) return key;
+                }
+                return null;
+            }
+
+            if (Vote(expLine.Text) is { } fromPage) return fromPage;
+            var cells = new[]
+            {
+                Rectangle.Round(new RectangleF(eb.X - h * 0.5f, eb.Y - h * 0.4f, eb.Width + h * 1.5f, h * 1.8f)),
+                Rectangle.Round(new RectangleF(eb.X - h * 1.5f, eb.Y - h * 0.6f, eb.Width + h * 4f, h * 2.2f)),
             };
             foreach (var variant in Variants)
             foreach (var cell in cells)

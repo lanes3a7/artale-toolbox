@@ -38,10 +38,11 @@ public sealed class ExpCalculatorForm : Form
     private readonly DataGridView _compareGrid = NewGrid("時間區間", "所需時間", "練功次數");
     private readonly DataGridView _levelGrid = NewGrid("等級", "升級所需經驗", "累計經驗");
 
-    private readonly GameScanBar _scanBar = new("在遊戲中打開角色資料視窗後按「擷取並辨識」，自動帶入等級與目前經驗值。", 520)
+    private readonly GameScanBar _scanBar = new("按「擷取並辨識」自動帶入等級與目前經驗值（讀畫面下方的狀態列，或打開的角色資料視窗）。", 520)
     {
         Dock = DockStyle.Fill,
         Fields = () => new[] { StatField.Level, StatField.Exp },
+        ExpToNext = ExpTable.ToNext,
     };
 
     private bool _loading;      // 載入上次輸入時不重算

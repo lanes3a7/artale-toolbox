@@ -26,6 +26,9 @@ public sealed class GameScanBar : CreamPanel
     /// <summary>按下按鈕時要讀的欄位。</summary>
     public Func<IReadOnlyCollection<StatField>> Fields { get; set; } = () => Array.Empty<StatField>();
 
+    /// <summary>等級經驗值表；有給才會從畫面下方狀態列讀等級與經驗值（見 <see cref="StatScanner.ScanAsync"/>）。</summary>
+    public Func<int, long>? ExpToNext { get; set; }
+
     /// <summary>辨識完成時呼叫（在 UI 執行緒）：填入欄位並回傳要顯示的訊息。</summary>
     public Func<ScanResult, ScanMessage> Apply { get; set; } = _ => new ScanMessage("", false);
 
@@ -149,7 +152,7 @@ public sealed class GameScanBar : CreamPanel
             }
 
             ShowStatus("辨識中…（通常幾秒；字很小時可能要十幾秒）", false);
-            var result = await StatScanner.ScanAsync(shot, fields);
+            var result = await StatScanner.ScanAsync(shot, fields, ExpToNext);
             if (IsDisposed) return;
             var message = Apply(result);
             ShowStatus(message.Text, message.IsError);

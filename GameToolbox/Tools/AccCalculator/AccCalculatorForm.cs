@@ -46,6 +46,8 @@ public sealed class AccCalculatorForm : Form
     private readonly Label _acc1 = NewValue();
     private readonly Label _acc100 = NewValue();
     private readonly Label _current = NewValue();
+    private readonly Label _sameAccLevel = NewProjection();
+    private readonly Label _allDexLevel = NewProjection();
     private readonly Label _shortfall = new()
     {
         AutoSize = true,
@@ -197,6 +199,8 @@ public sealed class AccCalculatorForm : Form
         AddRow(grid, ref row, "100% 命中需求", _acc100);
         AddRow(grid, ref row, "目前命中", _current);
         AddSpan(grid, ref row, _shortfall);
+        AddSpan(grid, ref row, _sameAccLevel);
+        AddSpan(grid, ref row, _allDexLevel);
         grid.RowCount = row + 1;
         SetRowStyle(grid, row, new RowStyle(SizeType.Percent, 100)); // 最後一列吸收多餘高度，內容靠上
 
@@ -363,7 +367,47 @@ public sealed class AccCalculatorForm : Form
                 : $"還差 {need:0} 魔法命中（約智力 +{need * 10:0}）";
         }
         _shortfall.ForeColor = r.Rate >= 100 ? Color.FromArgb(40, 120, 30) : Color.FromArgb(190, 80, 0);
+        UpdateLevelProjection(type, r.Rate >= 100);
     }
+
+    /// <summary>還沒 100% 命中時，估算升到幾級可以 100% 命中：維持目前命中，以及（物理）升級點數全點敏捷。</summary>
+    private void UpdateLevelProjection(AttackType type, bool reached)
+    {
+        _sameAccLevel.Visible = !reached;
+        _allDexLevel.Visible = !reached && type == AttackType.Physical;
+        if (reached)
+            return;
+
+        int level = Read(_charLevel), main = Read(_mainStat), luk = Read(_luk), monLevel = Read(_monLevel), avoid = Read(_monAvoid);
+        string Describe(int? target) => target switch
+        {
+            null => $"{AccMath.MaxCharLevel} 級內達不到",
+            int t => $"Lv.{t}（再升 {t - level} 級）",
+        };
+
+        int? same = AccMath.LevelFor100(type, level, main, luk, monLevel, avoid);
+        string accName = type == AttackType.Physical ? "命中" : "魔法命中";
+        string sameText = $"● 維持目前{accName}：{Describe(same)}";
+        if (same is null && level < monLevel)
+            sameText += $"\n　（等級追上怪物 Lv.{monLevel} 後需求就不再降低）";
+        _sameAccLevel.Text = "升到幾級可以 100% 命中？\n" + sameText;
+
+        if (type == AttackType.Physical)
+        {
+            int? dex = AccMath.LevelFor100(type, level, main, luk, monLevel, avoid, AccMath.AccPerLevelAllDex);
+            _allDexLevel.Text = $"● 全點敏捷（每級 +{AccMath.AccPerLevelAllDex} 命中）：{Describe(dex)}";
+        }
+    }
+
+    private static Label NewProjection() => new()
+    {
+        AutoSize = true,
+        MaximumSize = new Size(292, 0),
+        ForeColor = Color.FromArgb(120, 95, 60),
+        BackColor = Color.Transparent,
+        Font = new Font("Microsoft JhengHei UI", 9f),
+        Margin = new Padding(3, 2, 3, 0),
+    };
 
     /// <summary>讀取欄位目前的值；正在輸入時以畫面上的文字為準。</summary>
     private static int Read(NumericUpDown n)

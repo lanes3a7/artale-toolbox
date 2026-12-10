@@ -42,4 +42,25 @@ public static class AccMath
         rate = Math.Clamp(rate, 0, 100);
         return new AccResult(acc1, acc100, rate, charAcc);
     }
+
+    public const int MaxCharLevel = 200;
+
+    /// <summary>物理：每升一級得 5 點能力值，每點敏捷 +0.8 命中，全點敏捷每級 +4 命中。</summary>
+    public const int AccPerLevelAllDex = 4;
+
+    /// <summary>
+    /// 從目前等級往上找第一個能 100% 命中的等級；200 級內達不到回傳 null。
+    /// 角色等級越高，與怪物的等級差越小，需要的命中就越少（追平怪物等級後不再減少）。
+    /// </summary>
+    /// <param name="accPerLevel">每升一級增加的命中（物理）；0 表示維持目前數值。</param>
+    public static int? LevelFor100(AttackType type, int charLevel, int mainStat, int luk, int monLevel, int monAvoid, int accPerLevel = 0)
+    {
+        for (int level = charLevel; level <= MaxCharLevel; level++)
+        {
+            int main = mainStat + accPerLevel * (level - charLevel);
+            if (Compute(type, level, main, luk, monLevel, monAvoid).Rate >= 100)
+                return level;
+        }
+        return null;
+    }
 }

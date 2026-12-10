@@ -39,9 +39,9 @@ public static class OcrReader
         {
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-            if (variant == CellVariant.Contrast)
+            if (variant is CellVariant.Contrast or CellVariant.InvertedBlue)
             {
-                using var gray = ToContrastGray(source, region);
+                using var gray = ToContrastGray(source, region, invertedBlue: variant == CellVariant.InvertedBlue);
                 g.DrawImage(gray, new Rectangle(Point.Empty, scaled.Size), new Rectangle(Point.Empty, gray.Size), GraphicsUnit.Pixel);
             }
             else
@@ -56,7 +56,11 @@ public static class OcrReader
     }
 
     /// <summary>裁切後轉灰階，並把最暗～最亮拉滿到 0～255，讓淡色或彩色的小字更清楚。</summary>
-    private static Bitmap ToContrastGray(Bitmap source, Rectangle region)
+    /// <param name="invertedBlue">
+    /// 改用「255 − 藍色」當亮度：黃色底（藍≈0）變白、白字（藍≈255）變黑。
+    /// 黃色經驗值條上的白字在一般灰階下和底色一樣亮，這樣才分得開。
+    /// </param>
+    private static Bitmap ToContrastGray(Bitmap source, Rectangle region, bool invertedBlue = false)
     {
         var crop = source.Clone(region, PixelFormat.Format32bppArgb);
         var data = crop.LockBits(new Rectangle(Point.Empty, crop.Size), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
@@ -70,7 +74,7 @@ public static class OcrReader
             for (int x = 0; x < crop.Width; x++)
             {
                 int i = y * data.Stride + x * 4;
-                byte l = (byte)((px[i + 2] * 299 + px[i + 1] * 587 + px[i] * 114) / 1000);
+                byte l = invertedBlue ? (byte)(255 - px[i]) : (byte)((px[i + 2] * 299 + px[i + 1] * 587 + px[i] * 114) / 1000);
                 lum[y * crop.Width + x] = l;
                 if (l < min) min = l;
                 if (l > max) max = l;
@@ -193,4 +197,6 @@ public enum CellVariant
     Large,
     /// <summary>先轉灰階並拉高對比再放大，適合淡色或彩色的小字。</summary>
     Contrast,
+    /// <summary>以「255 − 藍色」轉灰階並拉高對比，適合黃色底上的白字（經驗值條）。</summary>
+    InvertedBlue,
 }

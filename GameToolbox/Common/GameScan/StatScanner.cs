@@ -2,7 +2,11 @@ using System.Text.RegularExpressions;
 namespace GameToolbox.Common.GameScan;
 
 /// <summary>從角色資料視窗讀到的數值；讀不到的欄位為 null。ExpNeeded 是遊戲顯示的升級所需經驗（「目前/升級所需」的後者）。</summary>
-public sealed record ScanResult(int? Level, int? Accuracy, int? Int, int? Luk, long? Exp = null, long? ExpNeeded = null);
+/// HudBounds 是從畫面下方狀態列讀到等級與經驗值時，兩者合起來的範圍（截圖座標），下次可以只辨識這附近。
+public sealed record ScanResult(int? Level, int? Accuracy, int? Int, int? Luk, long? Exp = null, long? ExpNeeded = null)
+{
+    public RectangleF? HudBounds { get; init; }
+}
 
 /// <summary>
 /// 在整張遊戲截圖中自動找出角色資料視窗的數值，不需要事先框選：
@@ -19,6 +23,9 @@ public sealed record ScanResult(int? Level, int? Accuracy, int? Int, int? Luk, l
 public static class StatScanner
 {
     private static readonly CellVariant[] Variants = { CellVariant.Smooth, CellVariant.Large, CellVariant.Contrast };
+
+    /// <summary>狀態列經驗值條是黃色底白字，先試藍色通道。</summary>
+    private static readonly CellVariant[] HudExpVariants = { CellVariant.InvertedBlue, CellVariant.Smooth, CellVariant.Contrast, CellVariant.Large };
 
     /// <summary>
     /// 整張圖辨識的倍率：先讓辨識時的寬度約為 3840、2880、1920（小畫面放大、4K 不放大），
@@ -47,6 +54,7 @@ public static class StatScanner
         var levelVotes = new Dictionary<int, int>();
         var accVotes = new Dictionary<int, int>();
         var hudVotes = new Dictionary<(int, long), int>();
+        RectangleF? hudBounds = null;
         bool Need(StatField f, object? v) => fields.Contains(f) && v is null;
 
         foreach (double scale in FullPageScales(shot.Width))
@@ -64,11 +72,14 @@ public static class StatScanner
             // 角色資料視窗沒開時，改讀畫面下方的狀態列（等級與經驗值條）
             if (expToNext is not null && (Need(StatField.Exp, exp) || (Need(StatField.Level, level) && fields.Contains(StatField.Exp))))
             {
-                if (await ReadHudAsync(shot, lines, expToNext, hudVotes) is var (hudLevel, hudExp))
+                if (await ReadHudAsync(shot, lines, expToNext, hudVotes) is var (hudLevel, hudExp, bounds))
                 {
                     level ??= hudLevel;
-                    if (level == hudLevel)
-                        exp ??= (hudExp, expToNext(hudLevel));
+                    if (level == hudLevel && exp is null)
+                    {
+                        exp = (hudExp, expToNext(hudLevel));
+                        hudBounds = bounds;
+                    }
                 }
             }
 
@@ -76,7 +87,7 @@ public static class StatScanner
                 !Need(StatField.Int, intValue) && !Need(StatField.Luk, lukValue) && !Need(StatField.Exp, exp))
                 break;
         }
-        return new ScanResult(level, acc, intValue, lukValue, exp?.Current, exp?.Needed);
+        return new ScanResult(level, acc, intValue, lukValue, exp?.Current, exp?.Needed) { HudBounds = hudBounds };
     }
 
     // ───────────── 標籤右邊的數值（等級、命中率） ─────────────
@@ -189,31 +200,84 @@ public static class StatScanner
     // ───────────── 畫面下方狀態列（LV.143、58430197[57.64%]） ─────────────
 
     /// <summary>經驗值條：開頭是目前經驗，後面接百分比。中括號與小數點常讀壞，所以只要求開頭數字與結尾「數字%」。</summary>
-    private static readonly Regex HudExpPattern = new(@"^(\d{1,12})\D.*?(\d{2,4})%", RegexOptions.Compiled);
+    private static readonly Regex DigitRun = new(@"\d{4,12}", RegexOptions.Compiled);
+
+    /// <summary>經驗值條的候選行：有一段至少 4 位的數字，而且有 %（前後常黏著條的邊框、括號常讀壞）。</summary>
+    private static bool LooksLikeHudExp(string text) => text.Contains('%') && DigitRun.IsMatch(text);
+
+    /// <summary>
+    /// 從經驗值條的文字列出可能的（目前經驗, 百分比末幾位）。OCR 常把「[」讀成數字或整個漏掉，
+    /// 所以也試著去掉數字尾端 1～2 位、或把黏在一起的百分比拆開；每個候選之後都要通過經驗表驗算。
+    /// Clean 表示數字和百分比之間有分隔、沒有去掉任何數字，是比較可信的讀法。
+    /// </summary>
+    private static IEnumerable<(long Cur, string PctTail, bool Clean)> HudExpCandidates(string text)
+    {
+        // 字小時開頭的 5 常被讀成 s
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"[sS](?=\d{3})", "5");
+        var run = DigitRun.Match(text);
+        int pctAt = run.Success ? text.IndexOf('%', run.Index) : -1;
+        if (pctAt < 0)
+            yield break;
+        string digits = run.Value;
+        int tailStart = pctAt;
+        while (tailStart > 0 && char.IsDigit(text[tailStart - 1]))
+            tailStart--;
+
+        if (tailStart <= run.Index + digits.Length && pctAt == run.Index + digits.Length)
+        {
+            // 數字與百分比黏在一起，例如「5843019764%」
+            for (int k = 2; k <= 4 && digits.Length - k >= 4; k++)
+                yield return (long.Parse(digits[..^k]), digits[^k..], false);
+            yield break;
+        }
+
+        string tail = text[tailStart..pctAt];
+        if (tail.Length < 2)
+            yield break;
+        for (int drop = 0; drop <= 2 && digits.Length - drop >= 4; drop++)
+            yield return (long.Parse(digits[..^drop]), tail.Length > 4 ? tail[^4..] : tail, drop == 0);
+    }
 
     /// <summary>等級：「LV.143」常被讀成「山.143」「LⅥ143」「LV·143」。</summary>
-    private static readonly Regex HudLevelPattern = new(@"^[L山1][^\d]{1,3}(\d{1,3})$", RegexOptions.Compiled);
+    private static readonly Regex HudLevelPattern = new(@"^(?:L[^\d]{0,3}|[山1][^\d]{1,3})(\d{1,3})$", RegexOptions.Compiled);
 
     /// <summary>
     /// 讀狀態列的等級與目前經驗。狀態列只有「目前經驗[百分比]」，所以用經驗表算出百分比，
-    /// 和畫面上百分比的末幾位比對：等級或經驗任一讀錯都對不上。再加上兩次讀到相同結果才採用。
+    /// 和畫面上百分比的末幾位比對：等級或經驗任一讀錯都對不上。
+    /// 百分比只到小數第二位，經驗的最後幾位驗不到，所以還要多次讀到相同結果：
+    /// 至少一次是乾淨的讀法時要 2 票，全靠去掉或拆開數字湊出來的要 3 票。
     /// </summary>
-    private static async Task<(int Level, long Exp)?> ReadHudAsync(Bitmap shot, IReadOnlyList<OcrLine> lines, Func<int, long> expToNext, Dictionary<(int, long), int> votes)
+    private static async Task<(int Level, long Exp, RectangleF Bounds)?> ReadHudAsync(Bitmap shot, IReadOnlyList<OcrLine> lines, Func<int, long> expToNext, Dictionary<(int, long), int> votes)
     {
-        foreach (var expLine in lines.Where(l => l.Text.Contains('%') && HudExpPattern.IsMatch(l.Text)))
+        var clean = new HashSet<(int, long)>();
+        var levelLines = lines.Where(l => HudLevelPattern.IsMatch(l.Text)).ToList();
+
+        // 要讀的經驗值條位置：整張圖辨識到的候選行，加上依等級那一行推算的位置
+        // （經驗值條在「LV.143」下方約 4.6 行高、往右約 3 行高；字小時整張圖常認不出經驗值條，但等級認得出來）
+        var probes = new List<(RectangleF Bar, List<OcrLine> Levels, string? PageText)>();
+        foreach (var expLine in lines.Where(l => LooksLikeHudExp(l.Text)))
         {
             var eb = expLine.Bounds;
             float h = eb.Height;
-
-            // 等級在經驗值條的上方、左右相差不遠
-            var levelLines = lines.Where(l => HudLevelPattern.IsMatch(l.Text)
-                && l.Bounds.Bottom <= eb.Y + h * 0.5f && l.Bounds.Y > eb.Y - h * 8
+            var near = levelLines.Where(l => l.Bounds.Bottom <= eb.Y + h * 0.5f && l.Bounds.Y > eb.Y - h * 8
                 && l.Bounds.X > eb.X - h * 12 && l.Bounds.X < eb.Right + h * 4).ToList();
-            if (levelLines.Count == 0)
-                continue;
+            if (near.Count > 0)
+                probes.Add((eb, near, expLine.Text));
+        }
+        foreach (var levelLine in levelLines)
+        {
+            var lb = levelLine.Bounds;
+            float h = lb.Height;
+            var bar = new RectangleF(lb.X + h * 3.0f, lb.Y + h * 4.6f, h * 8f, h * 0.9f);
+            if (!probes.Any(p => p.Bar.IntersectsWith(bar)))
+                probes.Add((bar, new List<OcrLine> { levelLine }, null));
+        }
 
+        foreach (var (eb, near, pageText) in probes)
+        {
+            float h = eb.Height;
             var levels = new HashSet<int>();
-            foreach (var line in levelLines)
+            foreach (var line in near)
             {
                 levels.Add(int.Parse(HudLevelPattern.Match(line.Text).Groups[1].Value));
                 var lb = line.Bounds;
@@ -227,10 +291,8 @@ public static class StatScanner
 
             (int, long)? Vote(string text)
             {
-                var m = HudExpPattern.Match(OcrReader.Normalize(text));
-                if (!m.Success || !long.TryParse(m.Groups[1].Value, out long cur))
-                    return null;
-                string pctTail = m.Groups[2].Value;
+                var counted = new HashSet<(int, long)>();
+                foreach (var (cur, pctTail, isClean) in HudExpCandidates(OcrReader.Normalize(text)))
                 foreach (int lv in levels)
                 {
                     long need = expToNext(lv);
@@ -242,23 +304,27 @@ public static class StatScanner
                     if (!floor.ToString().EndsWith(pctTail) && !round.ToString().EndsWith(pctTail))
                         continue;
                     var key = (lv, cur);
+                    if (!counted.Add(key))
+                        continue; // 同一次讀到的文字只算一票
                     votes[key] = votes.GetValueOrDefault(key) + 1;
-                    if (votes[key] >= 2) return key;
+                    if (isClean) clean.Add(key);
+                    if (votes[key] >= (clean.Contains(key) ? 2 : 3)) return key;
                 }
                 return null;
             }
 
-            if (Vote(expLine.Text) is { } fromPage) return fromPage;
+            var bounds = RectangleF.Union(eb, near.Select(l => l.Bounds).Aggregate(RectangleF.Union));
+            if (pageText is not null && Vote(pageText) is { } fromPage) return (fromPage.Item1, fromPage.Item2, bounds);
             var cells = new[]
             {
                 Rectangle.Round(new RectangleF(eb.X - h * 0.5f, eb.Y - h * 0.4f, eb.Width + h * 1.5f, h * 1.8f)),
                 Rectangle.Round(new RectangleF(eb.X - h * 1.5f, eb.Y - h * 0.6f, eb.Width + h * 4f, h * 2.2f)),
             };
-            foreach (var variant in Variants)
+            foreach (var variant in HudExpVariants)
             foreach (var cell in cells)
             {
                 if (Vote(await OcrReader.ReadAsync(shot, cell, variant)) is { } v)
-                    return v;
+                    return (v.Item1, v.Item2, bounds);
             }
         }
         return null;

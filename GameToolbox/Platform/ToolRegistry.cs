@@ -1,5 +1,6 @@
 using GameToolbox.Tools.AccCalculator;
 using GameToolbox.Tools.ExpCalculator;
+using GameToolbox.Tools.ExpTracker;
 using GameToolbox.Tools.RespawnTimer;
 
 namespace GameToolbox.Platform;
@@ -12,5 +13,6 @@ public static class ToolRegistry
         new RespawnTimerTool(),
         new ExpCalculatorTool(),
         new AccCalculatorTool(),
+        new ExpTrackerTool(),
     };
 }

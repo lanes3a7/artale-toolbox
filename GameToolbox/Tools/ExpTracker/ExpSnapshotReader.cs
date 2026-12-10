@@ -1,0 +1,60 @@
+using GameToolbox.Common;
+using GameToolbox.Common.GameScan;
+using GameToolbox.Tools.ExpCalculator;
+
+namespace GameToolbox.Tools.ExpTracker;
+
+/// <summary>讀一次的結果：成功時有讀值，失敗時有原因。</summary>
+public sealed record ReadOutcome(ExpReading? Reading, string? Error);
+
+/// <summary>
+/// 擷取來源視窗並讀出等級與經驗值。第一次辨識整個畫面；成功後記住狀態列的位置（以視窗大小的比例），
+/// 之後只辨識那附近，快很多。那附近讀不到（例如視窗大小變了、直播畫面移動）再改回辨識整個畫面。
+/// </summary>
+public sealed class ExpSnapshotReader
+{
+    private static readonly StatField[] Fields = { StatField.Level, StatField.Exp };
+    private RectangleF? _hudArea; // 以截圖寬高的比例記錄
+
+    public void ForgetPosition() => _hudArea = null;
+
+    public async Task<ReadOutcome> ReadAsync(IntPtr window)
+    {
+        string? error = null;
+        using var shot = await Task.Run(() => WindowCapture.CaptureClient(window, out error));
+        if (shot is null)
+            return new ReadOutcome(null, error ?? "擷取失敗");
+        var time = DateTime.Now;
+
+        if (_hudArea is { } area)
+        {
+            var crop = Rectangle.Round(new RectangleF(area.X * shot.Width, area.Y * shot.Height, area.Width * shot.Width, area.Height * shot.Height));
+            crop.Intersect(new Rectangle(Point.Empty, shot.Size));
+            if (crop.Width > 20 && crop.Height > 10)
+            {
+                using var part = shot.Clone(crop, shot.PixelFormat);
+                var r = await StatScanner.ScanAsync(part, Fields, ExpTable.ToNext);
+                if (r.Level is int lv && r.Exp is long exp)
+                    return new ReadOutcome(new ExpReading(time, lv, exp), null);
+            }
+        }
+
+        var full = await StatScanner.ScanAsync(shot, Fields, ExpTable.ToNext);
+        if (full.Level is int level && full.Exp is long value)
+        {
+            _hudArea = full.HudBounds is { } b ? Around(b, shot.Size) : null;
+            return new ReadOutcome(new ExpReading(time, level, value), null);
+        }
+        _hudArea = null;
+        return new ReadOutcome(null, "找不到等級與經驗值");
+    }
+
+    /// <summary>狀態列範圍往外留一些空間（數字變長、畫面小幅移動），換成比例。</summary>
+    private static RectangleF Around(RectangleF b, Size size)
+    {
+        float h = Math.Max(b.Height, 10);
+        var r = RectangleF.FromLTRB(b.Left - h * 4, b.Top - h * 2, b.Right + h * 6, b.Bottom + h * 2);
+        r.Intersect(new RectangleF(0, 0, size.Width, size.Height));
+        return new RectangleF(r.X / size.Width, r.Y / size.Height, r.Width / size.Width, r.Height / size.Height);
+    }
+}

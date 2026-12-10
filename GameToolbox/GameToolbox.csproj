@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>GameToolbox</AssemblyName>
+    <RootNamespace>GameToolbox</RootNamespace>
+    <!-- 版本規則：新增工具升大版（2.0、3.0…），修正或調整既有功能升小版（1.1、1.2…）。改版時同步更新 CHANGELOG.md 並打 git tag。 -->
+    <Version>1.0.0</Version>
+    <Product>遊戲小工具箱</Product>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Tools/AccCalculator/Data/monsters.json" LogicalName="GameToolbox.Monsters.json" />
+  </ItemGroup>
+</Project>

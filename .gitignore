@@ -1,0 +1,11 @@
+# 建置產物
+bin/
+obj/
+release/
+publish/
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.suo

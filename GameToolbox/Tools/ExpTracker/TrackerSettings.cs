@@ -18,6 +18,9 @@ public sealed class TrackerSettings
     public int? WindowX { get; set; }
     public int? WindowY { get; set; }
 
+    /// <summary>在浮窗下方一起顯示生怪倒數（按鍵、秒數沿用生怪倒數工具的設定）。</summary>
+    public bool ShowRespawn { get; set; }
+
     public static readonly int[] Intervals = { 5, 10, 15, 30, 60 };
 
     private static readonly string FilePath = Path.Combine(

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 using GameToolbox.Common;
@@ -10,12 +9,11 @@ namespace GameToolbox.Tools.RespawnTimer;
 public sealed class TimerForm : Form
 {
     private readonly Settings _settings = Settings.Load();
-    private readonly Stopwatch _stopwatch = new();
+    private readonly RespawnCounter _counter;
     private readonly System.Windows.Forms.Timer _uiTimer = new() { Interval = 30 };
     private readonly TimerView _view = new() { Dock = DockStyle.Fill };
     private readonly ToolStripMenuItem _themeMenu = new("外觀");
     private readonly BackToMenuButton _backButton = new(BackButtonLook.Adventure);
-    private int _doubleCount; // 「連按重置」鍵目前累積的次數，任何重置都會歸零
     private KeyboardHook? _hook;
     private bool _dialogOpen;
     private Point _dragStart;
@@ -23,6 +21,7 @@ public sealed class TimerForm : Form
     public TimerForm()
     {
         Icon = GameToolbox.Platform.AppShell.AppIcon;
+        _counter = new RespawnCounter(_settings);
         Text = "重生計時器";
         FormBorderStyle = FormBorderStyle.None;
         TopMost = true;
@@ -81,7 +80,7 @@ public sealed class TimerForm : Form
         menu.Items.Add("按鍵設定…", null, (_, _) => ShowDialogPaused(new KeySettingsForm(_settings)));
         menu.Items.Add("計時設定…", null, (_, _) => ShowDialogPaused(new SettingsForm(_settings)));
         menu.Items.Add("立即重置", null, (_, _) => Reset());
-        menu.Items.Add("停止計時", null, (_, _) => { _stopwatch.Reset(); Render(); });
+        menu.Items.Add("停止計時", null, (_, _) => { _counter.Stop(); Render(); });
         menu.Items.Add(new ToolStripSeparator());
 
         foreach (var theme in Theme.All)
@@ -161,7 +160,7 @@ public sealed class TimerForm : Form
         finally
         {
             _dialogOpen = false;
-            _doubleCount = 0;
+            _counter.ClearPresses();
             Render();
         }
     }
@@ -170,47 +169,20 @@ public sealed class TimerForm : Form
     {
         if (_dialogOpen)
             return;
-
-        if (_settings.SingleResetEnabled && key == _settings.ResetKey)
-        {
-            Reset();
-            return;
-        }
-
-        if (_settings.DoubleResetEnabled && key == _settings.DoubleResetKey && ++_doubleCount >= _settings.PressCount)
-            Reset();
+        if (_counter.HandleKey(key))
+            Render();
     }
 
     private void Reset()
     {
-        _doubleCount = 0;
-        _stopwatch.Restart();
+        _counter.Reset();
         Render();
     }
 
     private void Render()
     {
-        double? elapsed = _stopwatch.IsRunning ? _stopwatch.Elapsed.TotalSeconds : null;
-        var state = RespawnClock.Compute(elapsed, _settings);
-
-        var (digits, status) = state.Phase switch
-        {
-            RespawnPhase.Idle => ("--", IdleHint()),
-            RespawnPhase.Counting => (Math.Ceiling(state.Remaining).ToString("0"),
-                                      $"第{StageName(state.Stage)}次重生（{state.Target:0} 秒）"),
-            _ => ("0", "已重生，請按重置"),
-        };
-        _view.Display(state, digits, status);
-    }
-
-    private static string StageName(int stage) => stage switch { 1 => "一", 2 => "二", 3 => "三", _ => stage.ToString() };
-
-    private string IdleHint()
-    {
-        var ways = new List<string>();
-        if (_settings.SingleResetEnabled) ways.Add($"按 {KeyNames.Format(_settings.ResetKey)}");
-        if (_settings.DoubleResetEnabled) ways.Add($"按 {_settings.PressCount} 下 {KeyNames.Format(_settings.DoubleResetKey)}");
-        return ways.Count == 0 ? "右鍵選單 → 立即重置" : string.Join(" 或 ", ways) + " 開始";
+        var (digits, status) = _counter.Describe();
+        _view.Display(_counter.State, digits, status);
     }
 
     private void OnDragStart(object? sender, MouseEventArgs e)

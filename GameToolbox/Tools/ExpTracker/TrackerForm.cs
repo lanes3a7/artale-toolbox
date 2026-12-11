@@ -2,6 +2,8 @@ using System.Runtime.InteropServices;
 using GameToolbox.Common;
 using GameToolbox.Platform;
 using GameToolbox.Tools.ExpCalculator;
+using GameToolbox.Tools.RespawnTimer;
+using RespawnSettings = GameToolbox.Tools.RespawnTimer.Settings;
 
 namespace GameToolbox.Tools.ExpTracker;
 
@@ -14,7 +16,9 @@ public sealed class TrackerForm : Form
     private readonly TrackerSettings _settings = TrackerSettings.Load();
     private readonly ExpSession _session = new();
     private readonly ExpSnapshotReader _reader = new();
-    private readonly System.Windows.Forms.Timer _tick = new() { Interval = 500 };
+    private readonly RespawnCounter _respawn = new(RespawnSettings.Load()); // 合併顯示的生怪倒數，與生怪倒數工具共用設定
+    private readonly ToolStripMenuItem _showRespawnItem = new("顯示生怪倒數");
+    private readonly System.Windows.Forms.Timer _tick = new() { Interval = 100 }; // 生怪倒數要即時更新秒數
     private readonly TrackerView _view = new() { Dock = DockStyle.Fill };
     private readonly ToolStripMenuItem _themeMenu = new("外觀");
     private readonly ToolStripMenuItem _intervalMenu = new("擷取間隔");
@@ -95,7 +99,7 @@ public sealed class TrackerForm : Form
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
         base.OnDpiChanged(e);
-        ClientSize = LogicalToDeviceUnits(_view.Theme.Size);
+        ClientSize = LogicalToDeviceUnits(_view.Theme.SizeFor(_settings.ShowRespawn));
         PlaceBackButton(_view.Theme);
     }
 
@@ -118,6 +122,17 @@ public sealed class TrackerForm : Form
         menu.Items.Add("開始／暫停", null, (_, _) => ToggleStart());
         menu.Items.Add("重置", null, (_, _) => ResetSession());
         menu.Items.Add("立即讀取一次", null, (_, _) => _ = ReadOnceAsync());
+        menu.Items.Add(new ToolStripSeparator());
+
+        var respawn = new ToolStripMenuItem("生怪倒數");
+        _showRespawnItem.Click += (_, _) => SetShowRespawn(!_settings.ShowRespawn);
+        respawn.DropDownItems.Add(_showRespawnItem);
+        respawn.DropDownItems.Add("立即重置", null, (_, _) => { _respawn.Reset(); SetShowRespawn(true); });
+        respawn.DropDownItems.Add("停止計時", null, (_, _) => { _respawn.Stop(); Render(); });
+        respawn.DropDownItems.Add(new ToolStripSeparator());
+        respawn.DropDownItems.Add("按鍵設定…", null, (_, _) => ShowDialogPaused(new KeySettingsForm(_respawn.Settings)));
+        respawn.DropDownItems.Add("計時設定…", null, (_, _) => ShowDialogPaused(new GameToolbox.Tools.RespawnTimer.SettingsForm(_respawn.Settings)));
+        menu.Items.Add(respawn);
         menu.Items.Add(new ToolStripSeparator());
 
         foreach (int sec in TrackerSettings.Intervals)
@@ -168,6 +183,20 @@ public sealed class TrackerForm : Form
             item.Checked = (int)item.Tag! == _settings.IntervalSeconds;
         foreach (ToolStripMenuItem item in _themeMenu.DropDownItems)
             item.Checked = ReferenceEquals(item.Tag, _view.Theme);
+        _showRespawnItem.Checked = _settings.ShowRespawn;
+    }
+
+    /// <summary>開／關浮窗下方的生怪倒數列（浮窗高度跟著變）。</summary>
+    private void SetShowRespawn(bool show)
+    {
+        if (_settings.ShowRespawn != show)
+        {
+            _settings.ShowRespawn = show;
+            _settings.Save();
+            ClientSize = LogicalToDeviceUnits(_view.Theme.SizeFor(show));
+        }
+        SyncMenuChecks();
+        Render();
     }
 
     private void ApplyTheme(TrackerTheme theme)
@@ -175,7 +204,7 @@ public sealed class TrackerForm : Form
         _view.Theme = theme;
         PlaceBackButton(theme);
         BackColor = theme.Background;
-        ClientSize = LogicalToDeviceUnits(theme.Size);
+        ClientSize = LogicalToDeviceUnits(theme.SizeFor(_settings.ShowRespawn));
         SyncMenuChecks();
         ApplyCorners();
         Render();
@@ -228,6 +257,7 @@ public sealed class TrackerForm : Form
         finally
         {
             _dialogOpen = false;
+            _respawn.ClearPresses();
             Render();
         }
     }
@@ -240,6 +270,7 @@ public sealed class TrackerForm : Form
             return;
         if (key == _settings.StartKey) ToggleStart();
         else if (key == _settings.ResetKey) ResetSession();
+        else if (_settings.ShowRespawn && _respawn.HandleKey(key)) Render();
     }
 
     private void ToggleStart()
@@ -384,7 +415,8 @@ public sealed class TrackerForm : Form
                 status = $"來源：{_source.ProcessName}";
         }
 
-        _view.Display(new TrackerDisplay(headline, sub, rows, status, isError, s.State == SessionState.Running));
+        _view.Display(new TrackerDisplay(headline, sub, rows, status, isError, s.State == SessionState.Running,
+            _settings.ShowRespawn ? RespawnStripNow() : null));
     }
 
     /// <summary>經驗數字：萬、億為單位。</summary>
@@ -404,6 +436,16 @@ public sealed class TrackerForm : Form
     private static string FormatDuration(TimeSpan t) => t.TotalHours >= 1
         ? $"{(int)t.TotalHours} 小時 {t.Minutes} 分"
         : $"{t.Minutes} 分 {t.Seconds} 秒";
+
+    private RespawnStrip RespawnStripNow()
+    {
+        var state = _respawn.State;
+        var (digits, caption) = _respawn.Describe();
+        // 經驗效率的開始／重置鍵優先；設到同一個鍵時生怪倒數不會動，提醒使用者改
+        if (_respawn.Uses(_settings.StartKey) || _respawn.Uses(_settings.ResetKey))
+            caption = "熱鍵和經驗效率重複，請改按鍵設定";
+        return new RespawnStrip(digits, caption, state.Fraction, state.IsWarning, state.Phase == RespawnPhase.Idle);
+    }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {

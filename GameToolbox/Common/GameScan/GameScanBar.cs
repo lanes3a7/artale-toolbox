@@ -119,7 +119,7 @@ public sealed class GameScanBar : CreamPanel
     private static readonly string[] NotGames = { "discord", "slack", "line", "chrome", "msedge", "firefox", "opera", "brave", "telegram", "explorer", "notepad" };
 
     /// <summary>猜測是否為遊戲視窗：程式名稱含遊戲名稱，或標題以遊戲名稱開頭（排除聊天軟體與瀏覽器）。</summary>
-    private static bool LooksLikeGame(WindowInfo w)
+    internal static bool LooksLikeGame(WindowInfo w)
     {
         if (NotGames.Any(n => w.ProcessName.Contains(n, StringComparison.OrdinalIgnoreCase)))
             return false;

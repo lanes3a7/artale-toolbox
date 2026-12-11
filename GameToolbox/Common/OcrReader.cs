@@ -55,6 +55,61 @@ public static class OcrReader
         return result.Text;
     }
 
+    /// <summary>
+    /// 深色底上的亮字專用：放大到字高約 targetHeight 像素後，亮度 ≥ threshold 的變黑、其餘變白，四周留白再辨識。
+    /// 遊戲狀態列的細窄像素字直接辨識常把數字讀錯，轉成白底黑字後準很多。回傳未經 Normalize 的原始文字。
+    /// </summary>
+    public static async Task<string> ReadBrightTextAsync(Bitmap source, Rectangle region, double targetHeight, int threshold)
+    {
+        var engine = Engine ?? throw new InvalidOperationException("這台電腦沒有可用的 OCR 辨識語言（設定 → 時間與語言 → 語言，新增繁體中文或英文）。");
+        region.Intersect(new Rectangle(Point.Empty, source.Size));
+        if (region.Width < 2 || region.Height < 2)
+            return "";
+
+        double scale = targetHeight / region.Height;
+        int w = Math.Max(1, (int)(region.Width * scale)), h = Math.Max(1, (int)(region.Height * scale));
+        int pad = (int)(targetHeight * 0.6);
+        using var scaled = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(scaled))
+        {
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.DrawImage(source, new Rectangle(0, 0, w, h), region, GraphicsUnit.Pixel);
+        }
+
+        using var page = new Bitmap(w + pad * 2, h + pad * 2, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(page))
+            g.Clear(Color.White);
+        var src = scaled.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        var dst = page.LockBits(new Rectangle(0, 0, page.Width, page.Height), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+        try
+        {
+            var s = new byte[src.Stride * h];
+            var d = new byte[dst.Stride * page.Height];
+            System.Runtime.InteropServices.Marshal.Copy(src.Scan0, s, 0, s.Length);
+            System.Runtime.InteropServices.Marshal.Copy(dst.Scan0, d, 0, d.Length);
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = y * src.Stride + x * 4;
+                int lum = (s[i + 2] * 299 + s[i + 1] * 587 + s[i] * 114) / 1000;
+                if (lum < threshold) continue;
+                int j = (y + pad) * dst.Stride + (x + pad) * 4;
+                d[j] = d[j + 1] = d[j + 2] = 0;
+            }
+            System.Runtime.InteropServices.Marshal.Copy(d, 0, dst.Scan0, d.Length);
+        }
+        finally
+        {
+            scaled.UnlockBits(src);
+            page.UnlockBits(dst);
+        }
+
+        using var bitmap = await ToSoftwareBitmapAsync(page);
+        var result = await engine.RecognizeAsync(bitmap);
+        return result.Text;
+    }
+
     /// <summary>裁切後轉灰階，並把最暗～最亮拉滿到 0～255，讓淡色或彩色的小字更清楚。</summary>
     /// <param name="invertedBlue">
     /// 改用「255 − 藍色」當亮度：黃色底（藍≈0）變白、白字（藍≈255）變黑。

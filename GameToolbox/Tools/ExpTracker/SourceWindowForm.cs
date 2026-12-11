@@ -2,7 +2,7 @@ using GameToolbox.Common;
 
 namespace GameToolbox.Tools.ExpTracker;
 
-/// <summary>選擇要擷取的視窗：手機遊戲透過 Discord 分享螢幕時，選 Discord 觀看直播的視窗；電腦版直接選遊戲視窗。</summary>
+/// <summary>選擇要擷取的視窗：電腦版選遊戲視窗；手機版（暫停用）選 Discord 觀看直播的視窗。</summary>
 public sealed class SourceWindowForm : Form
 {
     private readonly ComboBox _windows = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 380, DropDownWidth = 520 };
@@ -32,9 +32,13 @@ public sealed class SourceWindowForm : Form
 
         var hint = new Label
         {
-            Text = "手機遊戲：在電腦的 Discord 觀看自己分享的畫面，選 Discord 的視窗。\n" +
-                   "直播畫面越大越好讀（建議全螢幕或彈出視窗放大），Discord 不能最小化。\n" +
-                   "畫面下方的等級（LV.143）與黃色經驗值條要看得到。",
+            Text = ExpSnapshotReader.MobileEnabled
+                ? "手機遊戲：在電腦的 Discord 觀看自己分享的畫面，選 Discord 的視窗。\n" +
+                  "直播畫面越大越好讀（建議全螢幕或彈出視窗放大），Discord 不能最小化。\n" +
+                  "畫面下方的等級（LV.143）與黃色經驗值條要看得到。"
+                : "選遊戲視窗。左下角狀態列的「EXP 數字[百分比]」要看得到，\n" +
+                  "遊戲視窗可以被其他視窗擋住，但不能最小化。\n" +
+                  "視窗高度越高字越大越好讀，建議 700 像素以上。",
             AutoSize = true,
             ForeColor = Color.DimGray,
             Margin = new Padding(3, 8, 3, 8),
@@ -63,11 +67,16 @@ public sealed class SourceWindowForm : Form
         _windows.SelectedItem = windows.FirstOrDefault(w => w.Handle == current) ?? GuessSource(windows, settings);
     }
 
-    /// <summary>依上次選的視窗，或猜 Discord／遊戲視窗。</summary>
-    public static WindowInfo? GuessSource(IReadOnlyList<WindowInfo> windows, TrackerSettings settings) =>
-        windows.FirstOrDefault(w => w.Title == settings.SourceTitle && w.ProcessName == settings.SourceProcess)
-        ?? windows.FirstOrDefault(w => settings.SourceProcess is not null && w.ProcessName == settings.SourceProcess)
-        ?? windows.FirstOrDefault(w => w.ProcessName.Equals("Discord", StringComparison.OrdinalIgnoreCase))
-        ?? windows.FirstOrDefault(w => w.ProcessName.Contains("Artale", StringComparison.OrdinalIgnoreCase)
-                                    || w.Title.StartsWith("MapleStory", StringComparison.OrdinalIgnoreCase));
+    /// <summary>依上次選的視窗，或猜遊戲視窗（手機版時優先猜 Discord）。</summary>
+    public static WindowInfo? GuessSource(IReadOnlyList<WindowInfo> windows, TrackerSettings settings)
+    {
+        // 電腦版不沿用 v2.0 手機版時存下的 Discord 視窗
+        var candidates = ExpSnapshotReader.MobileEnabled ? windows : windows.Where(w => !IsDiscord(w)).ToList();
+        return candidates.FirstOrDefault(w => w.Title == settings.SourceTitle && w.ProcessName == settings.SourceProcess)
+            ?? candidates.FirstOrDefault(w => settings.SourceProcess is not null && w.ProcessName == settings.SourceProcess)
+            ?? (ExpSnapshotReader.MobileEnabled ? windows.FirstOrDefault(IsDiscord) : null)
+            ?? windows.FirstOrDefault(GameToolbox.Common.GameScan.GameScanBar.LooksLikeGame);
+    }
+
+    private static bool IsDiscord(WindowInfo w) => w.ProcessName.Equals("Discord", StringComparison.OrdinalIgnoreCase);
 }

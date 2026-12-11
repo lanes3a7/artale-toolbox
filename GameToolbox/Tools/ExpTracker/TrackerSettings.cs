@@ -9,7 +9,7 @@ public sealed class TrackerSettings
     public Keys ResetKey { get; set; } = Keys.F8;
     public int IntervalSeconds { get; set; } = 15;
 
-    // 擷取來源（例如 Discord 觀看直播的視窗）
+    // 擷取來源（遊戲視窗）
     public string? SourceTitle { get; set; }
     public string? SourceProcess { get; set; }
 

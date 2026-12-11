@@ -6,7 +6,7 @@ namespace GameToolbox.Tools.ExpTracker;
 public sealed class ExpTrackerTool : ITool
 {
     public string Name => "經驗效率";
-    public string Description => "浮窗即時顯示每小時經驗與預估升級時間，可擷取 Discord 分享的手機畫面。";
+    public string Description => "選好遊戲視窗，自動讀經驗值，浮窗即時顯示每小時經驗與預估升級時間。";
 
     public Form CreateWindow() => new TrackerForm();
 

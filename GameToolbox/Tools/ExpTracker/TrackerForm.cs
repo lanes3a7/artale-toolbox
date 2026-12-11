@@ -117,7 +117,7 @@ public sealed class TrackerForm : Form
     {
         var menu = new ContextMenuStrip();
         menu.Items.Add("選擇擷取視窗…", null, (_, _) => ChooseSource());
-        menu.Items.Add("按鍵設定…", null, (_, _) => ShowDialogPaused(new TrackerKeysForm(_settings)));
+        menu.Items.Add("按鍵設定…", null, (_, _) => ShowDialogPaused(new TrackerKeysForm(_settings, _respawn.Settings))); // 含生怪倒數的按鍵
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("開始／暫停", null, (_, _) => ToggleStart());
         menu.Items.Add("重置", null, (_, _) => ResetSession());
@@ -130,7 +130,6 @@ public sealed class TrackerForm : Form
         respawn.DropDownItems.Add("立即重置", null, (_, _) => { _respawn.Reset(); SetShowRespawn(true); });
         respawn.DropDownItems.Add("停止計時", null, (_, _) => { _respawn.Stop(); Render(); });
         respawn.DropDownItems.Add(new ToolStripSeparator());
-        respawn.DropDownItems.Add("按鍵設定…", null, (_, _) => ShowDialogPaused(new KeySettingsForm(_respawn.Settings)));
         respawn.DropDownItems.Add("計時設定…", null, (_, _) => ShowDialogPaused(new GameToolbox.Tools.RespawnTimer.SettingsForm(_respawn.Settings)));
         menu.Items.Add(respawn);
         menu.Items.Add(new ToolStripSeparator());
@@ -443,7 +442,7 @@ public sealed class TrackerForm : Form
         var (digits, caption) = _respawn.Describe();
         // 經驗效率的開始／重置鍵優先；設到同一個鍵時生怪倒數不會動，提醒使用者改
         if (_respawn.Uses(_settings.StartKey) || _respawn.Uses(_settings.ResetKey))
-            caption = "熱鍵和經驗效率重複，請改按鍵設定";
+            caption = "按鍵和經驗效率重複，請到「按鍵設定」修改";
         return new RespawnStrip(digits, caption, state.Fraction, state.IsWarning, state.Phase == RespawnPhase.Idle);
     }
 

@@ -7,7 +7,7 @@ namespace GameToolbox.Tools.ExpTracker;
 
 /// <summary>
 /// 置頂的經驗效率浮窗。開始後每隔固定秒數擷取遊戲視窗，
-/// 讀左下角狀態列的經驗值（等級由經驗值與百分比推算），算出每小時經驗、已獲得經驗與預估升級時間。左鍵拖曳移動，右鍵開選單。
+/// 讀右下經驗值條的經驗值（等級由經驗值與百分比推算），算出每小時經驗、已獲得經驗與預估升級時間。左鍵拖曳移動，右鍵開選單。
 /// </summary>
 public sealed class TrackerForm : Form
 {

@@ -9,7 +9,7 @@ public sealed record ReadOutcome(ExpReading? Reading, string? Error);
 
 /// <summary>
 /// 擷取來源視窗並讀出等級與經驗值。
-/// <para>電腦版（目前使用）：直接讀遊戲畫面左下角狀態列的 EXP，見 <see cref="PcHudReader"/>。</para>
+/// <para>電腦版（目前使用）：直接讀遊戲畫面下方狀態列右側（右下）的 EXP，見 <see cref="PcHudReader"/>。</para>
 /// <para>
 /// 手機版（擷取 Discord 分享的畫面，暫時停用，見 <see cref="MobileEnabled"/>）：第一次辨識整個畫面，
 /// 成功後記住狀態列的位置（以視窗大小的比例），之後只辨識那附近；讀不到再改回辨識整個畫面。
@@ -46,7 +46,7 @@ public sealed class ExpSnapshotReader
     private async Task<ReadOutcome> ReadPcAsync(Bitmap shot, DateTime time)
     {
         if (await PcHudReader.ReadAsync(shot, _lastPc) is not { } value)
-            return new ReadOutcome(null, "讀不到左下角的 EXP");
+            return new ReadOutcome(null, "讀不到右下的 EXP");
         _lastPc = value;
         return new ReadOutcome(new ExpReading(time, value.Level, value.Exp), null);
     }

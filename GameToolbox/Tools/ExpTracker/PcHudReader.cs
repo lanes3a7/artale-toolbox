@@ -10,7 +10,7 @@ namespace GameToolbox.Tools.ExpTracker;
 public readonly record struct PcHudValue(int Level, long Exp);
 
 /// <summary>
-/// 讀電腦版遊戲畫面左下角狀態列的「EXP 3020477[53.13%]」。
+/// 讀電腦版遊戲畫面下方狀態列右側（右下）的「EXP 3020477[53.13%]」。
 /// <para>
 /// 狀態列貼齊視窗左下角，整條等比例縮放，縮放倍率約為 min(視窗高 ÷ 1009, 視窗寬 ÷ 1789)：
 /// 視窗夠寬時跟著高度縮放，視窗窄時跟著寬度縮放。所以直接算出 EXP 數字的位置裁那一小塊，不用辨識整個畫面。

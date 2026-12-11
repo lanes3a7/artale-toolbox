@@ -15,7 +15,7 @@ public sealed class TimerForm : Form
     private readonly TimerView _view = new() { Dock = DockStyle.Fill };
     private readonly ToolStripMenuItem _themeMenu = new("外觀");
     private readonly BackToMenuButton _backButton = new(BackButtonLook.Adventure);
-    private int _doubleCount; // 「按兩下重置」鍵目前累積的次數，任何重置都會歸零
+    private int _doubleCount; // 「連按重置」鍵目前累積的次數，任何重置都會歸零
     private KeyboardHook? _hook;
     private bool _dialogOpen;
     private Point _dragStart;
@@ -176,7 +176,7 @@ public sealed class TimerForm : Form
             return;
         }
 
-        if (_settings.DoubleResetEnabled && key == _settings.DoubleResetKey && ++_doubleCount >= 2)
+        if (_settings.DoubleResetEnabled && key == _settings.DoubleResetKey && ++_doubleCount >= _settings.PressCount)
             Reset();
     }
 
@@ -208,7 +208,7 @@ public sealed class TimerForm : Form
     {
         var ways = new List<string>();
         if (_settings.SingleResetEnabled) ways.Add($"按 {KeyNames.Format(_settings.ResetKey)}");
-        if (_settings.DoubleResetEnabled) ways.Add($"按兩下 {KeyNames.Format(_settings.DoubleResetKey)}");
+        if (_settings.DoubleResetEnabled) ways.Add($"按 {_settings.PressCount} 下 {KeyNames.Format(_settings.DoubleResetKey)}");
         return ways.Count == 0 ? "右鍵選單 → 立即重置" : string.Join(" 或 ", ways) + " 開始";
     }
 

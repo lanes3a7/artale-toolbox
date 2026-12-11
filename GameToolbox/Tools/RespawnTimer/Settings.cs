@@ -11,9 +11,18 @@ public sealed class Settings
     public Keys ResetKey { get; set; } = Keys.F1;
     public bool SingleResetEnabled { get; set; } = true;
 
-    /// <summary>累積按兩下才重置的鍵（含修飾鍵），兩下之間不限時間。</summary>
+    /// <summary>累積按 <see cref="DoubleResetCount"/> 下才重置的鍵（含修飾鍵），每下之間不限時間。</summary>
     public Keys DoubleResetKey { get; set; } = Keys.F2;
     public bool DoubleResetEnabled { get; set; } = false;
+
+    public const int MinPressCount = 2;
+    public const int MaxPressCount = 10;
+
+    /// <summary>連按重置需要累積幾下（2～10）。</summary>
+    public int DoubleResetCount { get; set; } = 2;
+
+    /// <summary>讀到舊設定檔或手改過的值時，夾回有效範圍。</summary>
+    public int PressCount => Math.Clamp(DoubleResetCount, MinPressCount, MaxPressCount);
 
     /// <summary>第一次重生秒數。</summary>
     public double FirstRespawnSeconds { get; set; } = 25;

@@ -13,6 +13,14 @@ public sealed class KeySettingsForm : Form
     private readonly Button _doubleKeyButton = NewKeyButton();
     private readonly CheckBox _singleEnabled = new() { Text = "啟用", AutoSize = true, Anchor = AnchorStyles.Left };
     private readonly CheckBox _doubleEnabled = new() { Text = "啟用", AutoSize = true, Anchor = AnchorStyles.Left };
+    private readonly NumericUpDown _pressCount = new()
+    {
+        Minimum = Settings.MinPressCount,
+        Maximum = Settings.MaxPressCount,
+        Width = 60,
+        TextAlign = HorizontalAlignment.Center,
+        Anchor = AnchorStyles.Left,
+    };
     private Keys _singleKey;
     private Keys _doubleKey;
     private Button? _capturing;
@@ -36,6 +44,7 @@ public sealed class KeySettingsForm : Form
 
         _singleEnabled.Checked = settings.SingleResetEnabled;
         _doubleEnabled.Checked = settings.DoubleResetEnabled;
+        _pressCount.Value = settings.PressCount;
 
         _singleKeyButton.Click += (_, _) => BeginCapture(_singleKeyButton);
         _doubleKeyButton.Click += (_, _) => BeginCapture(_doubleKeyButton);
@@ -48,13 +57,19 @@ public sealed class KeySettingsForm : Form
         grid.Controls.Add(NewLabel("按一下重置"));
         grid.Controls.Add(_singleKeyButton);
         grid.Controls.Add(_singleEnabled);
-        grid.Controls.Add(NewLabel("按兩下重置"));
+        grid.Controls.Add(NewLabel("連按重置"));
         grid.Controls.Add(_doubleKeyButton);
         grid.Controls.Add(_doubleEnabled);
+        grid.Controls.Add(NewLabel("　連按次數"));
+        var countRow = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = Padding.Empty };
+        countRow.Controls.Add(_pressCount);
+        countRow.Controls.Add(NewLabel("下"));
+        grid.Controls.Add(countRow);
+        grid.SetColumnSpan(countRow, 2);
 
         var hint = new Label
         {
-            Text = "「按兩下重置」不限間隔，累積按兩下就觸發，重置後重新計數。\n點按鍵欄位後按下新按鍵，可搭配 Ctrl / Shift / Alt，\nEsc 取消。設定視窗開著時不會觸發重置。",
+            Text = "「連按重置」不限間隔，累積按到設定的次數（2～10 下）就觸發，\n重置後重新計數。\n點按鍵欄位後按下新按鍵，可搭配 Ctrl / Shift / Alt，\nEsc 取消。設定視窗開著時不會觸發重置。",
             AutoSize = true,
             ForeColor = Color.DimGray,
             Margin = new Padding(3, 8, 3, 8),
@@ -127,6 +142,7 @@ public sealed class KeySettingsForm : Form
     {
         _singleKeyButton.Enabled = _singleEnabled.Checked;
         _doubleKeyButton.Enabled = _doubleEnabled.Checked;
+        _pressCount.Enabled = _doubleEnabled.Checked;
         if (_capturing is { Enabled: false })
         {
             _capturing = null;
@@ -138,7 +154,7 @@ public sealed class KeySettingsForm : Form
     {
         if (_singleEnabled.Checked && _doubleEnabled.Checked && _singleKey == _doubleKey)
         {
-            MessageBox.Show(this, "「按一下」與「按兩下」不能設定成同一個鍵，\n否則按第一下時就會重置。", "按鍵設定",
+            MessageBox.Show(this, "「按一下」與「連按」不能設定成同一個鍵，\n否則按第一下時就會重置。", "按鍵設定",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
@@ -147,6 +163,7 @@ public sealed class KeySettingsForm : Form
         _settings.SingleResetEnabled = _singleEnabled.Checked;
         _settings.DoubleResetKey = _doubleKey;
         _settings.DoubleResetEnabled = _doubleEnabled.Checked;
+        _settings.DoubleResetCount = (int)_pressCount.Value;
         _settings.Save();
 
         DialogResult = DialogResult.OK;

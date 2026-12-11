@@ -9,6 +9,17 @@ public static class AppShell
 
     private static string FormatVersion(Version? v) => v is null ? "" : $"v{v.Major}.{v.Minor}";
 
+    private static Icon? _icon;
+
+    /// <summary>程式圖示（exe 與所有視窗共用）。</summary>
+    public static Icon AppIcon => _icon ??= LoadIcon();
+
+    private static Icon LoadIcon()
+    {
+        using var stream = typeof(AppShell).Assembly.GetManifestResourceStream("GameToolbox.App.ico");
+        return stream is null ? SystemIcons.Application : new Icon(stream);
+    }
+
     /// <summary>正在結束整個程式（此時關閉工具視窗不應再跳回目錄）。</summary>
     public static bool IsExiting { get; private set; }
 

@@ -29,6 +29,7 @@ public sealed class TrackerForm : Form
 
     public TrackerForm()
     {
+        Icon = GameToolbox.Platform.AppShell.AppIcon;
         Text = "經驗效率";
         FormBorderStyle = FormBorderStyle.None;
         TopMost = true;

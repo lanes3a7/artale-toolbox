@@ -13,6 +13,7 @@ public sealed class TrackerKeysForm : Form
 
     public TrackerKeysForm(TrackerSettings settings)
     {
+        Icon = GameToolbox.Platform.AppShell.AppIcon;
         _settings = settings;
         _startKey = settings.StartKey;
         _resetKey = settings.ResetKey;

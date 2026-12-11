@@ -66,6 +66,7 @@ public sealed class AccCalculatorForm : Form
 
     public AccCalculatorForm()
     {
+        Icon = GameToolbox.Platform.AppShell.AppIcon;
         SuspendLayout();
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);

@@ -15,6 +15,7 @@ public sealed class SettingsForm : Form
 
     public SettingsForm(Settings settings)
     {
+        Icon = GameToolbox.Platform.AppShell.AppIcon;
         _settings = settings;
 
         Text = "計時設定";

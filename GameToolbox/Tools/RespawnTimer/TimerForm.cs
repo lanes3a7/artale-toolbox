@@ -22,6 +22,7 @@ public sealed class TimerForm : Form
 
     public TimerForm()
     {
+        Icon = GameToolbox.Platform.AppShell.AppIcon;
         Text = "重生計時器";
         FormBorderStyle = FormBorderStyle.None;
         TopMost = true;

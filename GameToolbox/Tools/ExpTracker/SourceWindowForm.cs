@@ -11,6 +11,7 @@ public sealed class SourceWindowForm : Form
 
     public SourceWindowForm(TrackerSettings settings, IntPtr current)
     {
+        Icon = GameToolbox.Platform.AppShell.AppIcon;
         Text = "選擇擷取視窗";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;

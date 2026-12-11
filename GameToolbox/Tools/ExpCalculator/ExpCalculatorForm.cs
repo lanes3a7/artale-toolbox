@@ -50,6 +50,7 @@ public sealed class ExpCalculatorForm : Form
 
     public ExpCalculatorForm()
     {
+        Icon = GameToolbox.Platform.AppShell.AppIcon;
         SuspendLayout();
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);

@@ -13,6 +13,7 @@ public sealed class LauncherForm : Form
 
     public LauncherForm()
     {
+        Icon = GameToolbox.Platform.AppShell.AppIcon;
         SuspendLayout();
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);

@@ -27,6 +27,7 @@ public sealed class KeySettingsForm : Form
 
     public KeySettingsForm(Settings settings)
     {
+        Icon = GameToolbox.Platform.AppShell.AppIcon;
         _settings = settings;
         _singleKey = settings.ResetKey;
         _doubleKey = settings.DoubleResetKey;

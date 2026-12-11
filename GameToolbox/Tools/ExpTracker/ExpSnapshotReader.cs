@@ -32,6 +32,7 @@ public sealed class ExpSnapshotReader
     {
         _hudArea = null;
         _lastPc = null;
+        PcHudReader.ForgetPosition();
     }
 
     public async Task<ReadOutcome> ReadAsync(IntPtr window)

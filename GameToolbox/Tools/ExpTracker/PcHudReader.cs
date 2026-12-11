@@ -12,8 +12,13 @@ public readonly record struct PcHudValue(int Level, long Exp);
 /// <summary>
 /// 讀電腦版遊戲畫面左下角狀態列的「EXP 3020477[53.13%]」。
 /// <para>
-/// 狀態列的大小隨視窗高度等比例縮放，EXP 數字固定在「x ≈ 1.0 × 高、y ≈ 0.94 × 高」附近，所以直接裁那一塊，
-/// 不用辨識整個畫面。狀態列是細窄的像素字，直接 OCR 常讀錯，改成放大、轉白底黑字，用幾種放大倍率與亮度門檻各讀一次交叉比對。
+/// 狀態列貼齊視窗左下角，整條等比例縮放，縮放倍率約為 min(視窗高 ÷ 1009, 視窗寬 ÷ 1789)：
+/// 視窗夠寬時跟著高度縮放，視窗窄時跟著寬度縮放。所以直接算出 EXP 數字的位置裁那一小塊，不用辨識整個畫面。
+/// 推算的位置讀不到時，再試其他倍率（記住成功的倍率，下次先試）。
+/// </para>
+/// <para>
+/// 狀態列是固定的像素字型，先用範本比對（<see cref="HudGlyphReader"/>，字高 8 像素左右也讀得出來、只要幾毫秒）；
+/// 讀不到再用 Windows OCR（放大、轉白底黑字，用幾種放大倍率與亮度門檻各讀一次）。所有讀值一起投票交叉比對。
 /// </para>
 /// <para>
 /// 等級的橘色數字方塊 OCR 幾乎讀不出來，所以不讀等級，改用「經驗值 ÷ 百分比」對經驗表推算：
@@ -22,13 +27,16 @@ public readonly record struct PcHudValue(int Level, long Exp);
 /// </summary>
 public static class PcHudReader
 {
-    /// <summary>EXP 數字（不含「EXP」字樣）的範圍，以畫面高度為單位，從左上角起算。</summary>
-    private static readonly RectangleF ExpBox = new(1.0f, 0.935f, 0.23f, 0.031f);
+    // 狀態列 1 倍大小時（實測 1919×1009 視窗）EXP 數字（不含「EXP」字樣）的位置，單位像素，從視窗左下角起算
+    private const float RefLeft = 1009, RefTopFromBottom = 66, RefWidth = 232, RefHeight = 31;
 
-    /// <summary>找不到時，把範圍小幅移動再試（視窗邊框、比例略有不同時）。</summary>
+    // 狀態列 1 倍大小時，視窗需要的高度與寬度
+    private const float RefWindowHeight = 1009, RefWindowWidth = 1789;
+
+    /// <summary>找不到時，把範圍小幅移動再試（1 倍大小時的像素）。</summary>
     private static readonly PointF[] Shifts =
     {
-        new(0, 0), new(0, -0.006f), new(0, 0.006f), new(-0.015f, 0), new(0.015f, 0),
+        new(0, 0), new(0, -6), new(0, 6), new(-15, 0), new(15, 0),
     };
 
     /// <summary>各讀一次的（放大後字高, 亮度門檻），依實測準確度排序。</summary>
@@ -39,21 +47,52 @@ public static class PcHudReader
 
     private const int MinVotes = 2;
 
+    private static float? _lastScale;
     private static int _lastShift;
 
     /// <param name="previous">上一次讀到的值；有的話先假設等級沒變或只升了一兩級，百分比讀不全時也能判斷。</param>
     public static async Task<PcHudValue?> ReadAsync(Bitmap shot, PcHudValue? previous)
     {
-        if (shot.Height < 200)
+        if (shot.Height < 200 || shot.Width < 300)
             return null;
 
-        // 先試上次成功的位置
-        var order = Enumerable.Range(0, Shifts.Length).OrderBy(i => i == _lastShift ? 0 : 1).ToList();
+        float byHeight = shot.Height / RefWindowHeight, byWidth = shot.Width / RefWindowWidth;
+        var likely = new List<float>();
+        if (_lastScale is float last) likely.Add(last);
+        likely.Add(Math.Min(byHeight, byWidth));
+        likely.Add(byHeight);
+        likely.Add(byWidth);
+
+        var tried = new List<float>();
+        foreach (float scale in likely)
+        {
+            if (tried.Any(t => Math.Abs(t - scale) / scale < 0.01f)) continue;
+            tried.Add(scale);
+            if (await ReadAtScaleAsync(shot, scale, previous, quick: false) is { } value)
+                return value;
+        }
+
+        // 都讀不到：在合理範圍內掃過其他倍率，每個倍率先快速看一眼像不像「數字[百分比]」
+        for (float scale = 0.3f; scale <= 2.2f; scale *= 1.04f)
+        {
+            if (tried.Any(t => Math.Abs(t - scale) / scale < 0.02f)) continue;
+            if (await ReadAtScaleAsync(shot, scale, previous, quick: true) is { } value)
+                return value;
+        }
+        return null;
+    }
+
+    private static async Task<PcHudValue?> ReadAtScaleAsync(Bitmap shot, float scale, PcHudValue? previous, bool quick)
+    {
+        // 先試上次成功的位移；快速掃描時只試原位，且只用範本比對（不呼叫 Windows OCR）
+        var order = quick ? new[] { 0 } : Enumerable.Range(0, Shifts.Length).OrderBy(i => i == _lastShift ? 0 : 1).ToArray();
         foreach (int i in order)
         {
-            var box = BoxAt(shot, Shifts[i]);
-            if (await ReadBoxAsync(shot, box, previous) is { } value)
+            if (quick && Parse(HudGlyphReader.Read(shot, GlyphBoxAt(shot, scale, Shifts[i]))) is not { Percent: not null })
+                continue;
+            if (await ReadBoxAsync(shot, scale, Shifts[i], previous) is { } value)
             {
+                _lastScale = scale;
                 _lastShift = i;
                 return value;
             }
@@ -61,39 +100,57 @@ public static class PcHudReader
         return null;
     }
 
-    private static Rectangle BoxAt(Bitmap shot, PointF shift)
+    /// <summary>給 Windows OCR 的範圍：只含數字。</summary>
+    private static Rectangle BoxAt(Bitmap shot, float scale, PointF shift) =>
+        Clip(shot, new RectangleF((RefLeft + shift.X) * scale, shot.Height - (RefTopFromBottom - shift.Y) * scale,
+                                  RefWidth * scale, RefHeight * scale));
+
+    /// <summary>給範本比對的範圍：左邊多含一點「EXP」字樣（比對時會略過），右邊留寬，數字變長也不會被切掉。</summary>
+    private static Rectangle GlyphBoxAt(Bitmap shot, float scale, PointF shift) =>
+        Clip(shot, new RectangleF((RefLeft - 19 + shift.X) * scale, shot.Height - (RefTopFromBottom - shift.Y) * scale,
+                                  (RefWidth + 28) * scale, RefHeight * scale));
+
+    private static Rectangle Clip(Bitmap shot, RectangleF r)
     {
-        float h = shot.Height;
-        var r = Rectangle.Round(new RectangleF((ExpBox.X + shift.X) * h, (ExpBox.Y + shift.Y) * h, ExpBox.Width * h, ExpBox.Height * h));
-        r.Intersect(new Rectangle(Point.Empty, shot.Size));
-        return r;
+        var box = Rectangle.Round(r);
+        box.Intersect(new Rectangle(Point.Empty, shot.Size));
+        return box;
     }
 
-    private static async Task<PcHudValue?> ReadBoxAsync(Bitmap shot, Rectangle box, PcHudValue? previous)
+    /// <summary>範本比對的亮度門檻：各讀一次，只要幾毫秒。</summary>
+    private static readonly float[] GlyphThresholds = { 0.5f, 0.4f, 0.6f };
+
+    private static async Task<PcHudValue?> ReadBoxAsync(Bitmap shot, float scale, PointF shift, PcHudValue? previous)
     {
+        var box = BoxAt(shot, scale, shift);
         if (box.Width < 20 || box.Height < 6)
             return null;
+        var glyphBox = GlyphBoxAt(shot, scale, shift);
 
         var expVotes = new Dictionary<long, int>();
-        var confirmed = new Dictionary<PcHudValue, int>(); // 百分比對得上經驗表的讀值
-        foreach (var (height, threshold) in Passes)
-        {
-            string text = await OcrReader.ReadBrightTextAsync(shot, box, height, threshold);
-            if (Parse(text) is not { } read)
-                continue;
+        var confirmed = new HashSet<PcHudValue>(); // 百分比對得上經驗表的讀值
 
+        PcHudValue? Count(string text)
+        {
+            if (Parse(text) is not { } read)
+                return null;
             expVotes[read.Exp] = expVotes.GetValueOrDefault(read.Exp) + 1;
             if (read.Percent is { } pct && InferLevel(read.Exp, pct, previous) is int level)
-            {
-                var value = new PcHudValue(level, read.Exp);
-                confirmed[value] = confirmed.GetValueOrDefault(value) + 1;
-            }
-
+                confirmed.Add(new PcHudValue(level, read.Exp));
             // 百分比對得上、且同一個經驗值至少讀到兩次才採用
-            foreach (var (value, _) in confirmed)
+            foreach (var value in confirmed)
                 if (expVotes.GetValueOrDefault(value.Exp) >= MinVotes)
                     return value;
+            return null;
         }
+
+        // 先用範本比對（快、字小也準），不夠再用 Windows OCR
+        foreach (float threshold in GlyphThresholds)
+            if (Count(HudGlyphReader.Read(shot, glyphBox, threshold)) is { } value)
+                return value;
+        foreach (var (height, threshold) in Passes)
+            if (Count(await OcrReader.ReadBrightTextAsync(shot, box, height, threshold)) is { } value)
+                return value;
         return null;
     }
 

@@ -11,21 +11,16 @@ namespace GameToolbox.Tools.ExpTracker;
 /// 置頂的經驗效率浮窗。開始後每隔固定秒數擷取遊戲視窗，
 /// 讀右下經驗值條的經驗值（等級由經驗值與百分比推算），算出每小時經驗、已獲得經驗與預估升級時間。左鍵拖曳移動，右鍵開選單。
 /// </summary>
-public sealed class TrackerForm : Form
+public sealed class TrackerForm : FloatingToolForm
 {
-    private readonly TrackerSettings _settings = TrackerSettings.Load();
+    private readonly TrackerSettings _settings;
     private readonly ExpSession _session = new();
     private readonly ExpSnapshotReader _reader = new();
     private readonly RespawnCounter _respawn = new(RespawnSettings.Load()); // 合併顯示的生怪倒數，與生怪倒數工具共用設定
     private readonly ToolStripMenuItem _showRespawnItem = new("顯示生怪倒數");
-    private readonly System.Windows.Forms.Timer _tick = new() { Interval = 100 }; // 生怪倒數要即時更新秒數
-    private readonly TrackerView _view = new() { Dock = DockStyle.Fill };
-    private readonly ToolStripMenuItem _themeMenu = new("外觀");
+    private readonly TrackerView _view = new();
     private readonly ToolStripMenuItem _intervalMenu = new("擷取間隔");
-    private readonly BackToMenuButton _backButton = new(BackButtonLook.Adventure);
     private WindowInfo? _source;
-    private KeyboardHook? _hook;
-    private bool _dialogOpen;
     private bool _reading;
 
     // 讀不到時 1 秒後馬上重讀（畫面常只是被特效、傷害數字擋一下），連續失敗 3 次才顯示錯誤
@@ -34,81 +29,16 @@ public sealed class TrackerForm : Form
     private int _misses;
     private DateTime _nextRead = DateTime.MaxValue;
     private string? _error;
-    private Point _dragStart;
 
-    public TrackerForm()
+    public TrackerForm() : this(TrackerSettings.Load()) { }
+
+    // 浮窗不要出現在螢幕擷取裡：備援的螢幕截圖不會截到自己蓋住的狀態列，分享螢幕時也不會被看到
+    private TrackerForm(TrackerSettings settings) : base("經驗效率", settings, new Point(270, 220), excludeFromCapture: true)
     {
-        Icon = GameToolbox.Platform.AppShell.AppIcon;
-        Text = "經驗效率";
-        FormBorderStyle = FormBorderStyle.None;
-        TopMost = true;
-        ShowInTaskbar = true;
-        StartPosition = FormStartPosition.Manual;
-        Opacity = Math.Clamp(_settings.Opacity, 0.3, 1.0);
-        Location = _settings.WindowX is int x && _settings.WindowY is int y
-            ? new Point(x, y)
-            : new Point(Screen.PrimaryScreen!.WorkingArea.Right - 270, 220);
-
-        _view.Controls.Add(_backButton);
-        Controls.Add(_view);
-        _view.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) _dragStart = e.Location; };
-        _view.MouseMove += (_, e) =>
-        {
-            if (e.Button == MouseButtons.Left)
-                Location = new Point(Location.X + e.X - _dragStart.X, Location.Y + e.Y - _dragStart.Y);
-        };
-
-        ContextMenuStrip = BuildMenu();
-        _view.ContextMenuStrip = ContextMenuStrip;
-        ApplyTheme(TrackerTheme.FromId(_settings.Theme));
-
+        _settings = settings;
+        Host(_view, BuildMenu());
+        ApplyTheme(TrackerTheme.FromId(settings.Theme));
         _source = SourceWindowForm.GuessSource(WindowCapture.ListWindows(), _settings);
-        _tick.Tick += (_, _) => OnTick();
-        _tick.Start();
-    }
-
-    protected override void OnLoad(EventArgs e)
-    {
-        base.OnLoad(e);
-        try
-        {
-            _hook = new KeyboardHook();
-            _hook.KeyPressed += OnGlobalKey;
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"{ex.Message}\n熱鍵將無法使用，只能從右鍵選單操作。", "經驗效率");
-        }
-        Render();
-    }
-
-    // 浮窗不要出現在螢幕擷取裡：備援的螢幕截圖不會截到自己蓋住的狀態列，分享螢幕時也不會被看到（Windows 10 2004 起支援）
-    [DllImport("user32.dll")] private static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
-    private const uint WDA_EXCLUDEFROMCAPTURE = 0x11;
-
-    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
-    private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33, DWMWCP_DONOTROUND = 1, DWMWCP_ROUND = 2;
-
-    protected override void OnHandleCreated(EventArgs e)
-    {
-        base.OnHandleCreated(e);
-        SetWindowDisplayAffinity(Handle, WDA_EXCLUDEFROMCAPTURE);
-        ApplyCorners();
-    }
-
-    protected override void OnDpiChanged(DpiChangedEventArgs e)
-    {
-        base.OnDpiChanged(e);
-        ClientSize = LogicalToDeviceUnits(_view.Theme.SizeFor(_settings.ShowRespawn));
-        PlaceBackButton(_view.Theme);
-    }
-
-    private void ApplyCorners()
-    {
-        if (!IsHandleCreated)
-            return;
-        int pref = _view.Theme.RoundedCorners ? DWMWCP_ROUND : DWMWCP_DONOTROUND;
-        DwmSetWindowAttribute(Handle, DWMWA_WINDOW_CORNER_PREFERENCE, ref pref, sizeof(int));
     }
 
     // ───────────── 選單 ─────────────
@@ -131,7 +61,8 @@ public sealed class TrackerForm : Form
         respawn.DropDownItems.Add("停止計時", null, (_, _) => { _respawn.Stop(); Render(); });
         respawn.DropDownItems.Add(new ToolStripSeparator());
         respawn.DropDownItems.Add("計時設定…", null, (_, _) => ShowDialogPaused(new GameToolbox.Tools.RespawnTimer.SettingsForm(_respawn.Settings)));
-        respawn.DropDownItems.Add(PresetMenu.Create(_respawn.Settings, Render));
+        respawn.DropDownItems.Add(PresetMenu.Create(() => _respawn.Settings.Presets, () => _respawn.Settings.ActivePreset,
+            p => { _respawn.Settings.ApplyPreset(p); Render(); }));
         menu.Items.Add(respawn);
         menu.Items.Add(new ToolStripSeparator());
 
@@ -148,31 +79,7 @@ public sealed class TrackerForm : Form
         }
         menu.Items.Add(_intervalMenu);
 
-        foreach (var theme in TrackerTheme.All)
-        {
-            _themeMenu.DropDownItems.Add(new ToolStripMenuItem(theme.Name, null, (_, _) =>
-            {
-                ApplyTheme(theme);
-                _settings.Theme = theme.Id;
-                _settings.Save();
-            }) { Tag = theme });
-        }
-        menu.Items.Add(_themeMenu);
-
-        var opacity = new ToolStripMenuItem("透明度");
-        foreach (int pct in new[] { 100, 90, 75, 60, 45 })
-        {
-            opacity.DropDownItems.Add($"{pct}%", null, (_, _) =>
-            {
-                Opacity = pct / 100.0;
-                _settings.Opacity = Opacity;
-                _settings.Save();
-            });
-        }
-        menu.Items.Add(opacity);
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("回到工具目錄", null, (_, _) => Close());
-        menu.Items.Add("結束程式", null, (_, _) => AppShell.Exit());
+        AddCommonItems(menu, ThemeMenu(TrackerTheme.All, t => t.Id, t => t.Name, () => _view.Theme, ApplyTheme));
         SyncMenuChecks();
         return menu;
     }
@@ -181,8 +88,6 @@ public sealed class TrackerForm : Form
     {
         foreach (ToolStripMenuItem item in _intervalMenu.DropDownItems)
             item.Checked = (int)item.Tag! == _settings.IntervalSeconds;
-        foreach (ToolStripMenuItem item in _themeMenu.DropDownItems)
-            item.Checked = ReferenceEquals(item.Tag, _view.Theme);
         _showRespawnItem.Checked = _settings.ShowRespawn;
     }
 
@@ -193,7 +98,7 @@ public sealed class TrackerForm : Form
         {
             _settings.ShowRespawn = show;
             _settings.Save();
-            ClientSize = LogicalToDeviceUnits(_view.Theme.SizeFor(show));
+            SetLogicalSize(_view.Theme.SizeFor(show));
         }
         SyncMenuChecks();
         Render();
@@ -202,72 +107,35 @@ public sealed class TrackerForm : Form
     private void ApplyTheme(TrackerTheme theme)
     {
         _view.Theme = theme;
-        PlaceBackButton(theme);
-        BackColor = theme.Background;
-        ClientSize = LogicalToDeviceUnits(theme.SizeFor(_settings.ShowRespawn));
-        SyncMenuChecks();
-        ApplyCorners();
+        ApplyLook(theme.Adventure, theme.RoundedCorners, theme.Background, theme.SizeFor(_settings.ShowRespawn));
         Render();
-    }
-
-    private void PlaceBackButton(TrackerTheme theme)
-    {
-        var look = theme.Adventure ? BackButtonLook.Adventure : BackButtonLook.Minimal;
-        _backButton.Look = look;
-        _backButton.Size = LogicalToDeviceUnits(BackToMenuButton.LogicalSizeFor(look));
-        int offset = theme.Adventure ? 10 : 5;
-        _backButton.Location = new Point(LogicalToDeviceUnits(offset), LogicalToDeviceUnits(offset));
     }
 
     private void ChooseSource()
     {
         var dialog = new SourceWindowForm(_settings, _source?.Handle ?? IntPtr.Zero);
-        _dialogOpen = true;
-        try
-        {
-            using (dialog)
-            {
-                if (dialog.ShowDialog(this) != DialogResult.OK || dialog.Selected is not { } w)
-                    return;
-                _source = w;
-                _settings.SourceTitle = w.Title;
-                _settings.SourceProcess = w.ProcessName;
-                _settings.Save();
-                _reader.ForgetPosition();
-                _error = null;
-                _misses = 0;
-            }
-        }
-        finally
-        {
-            _dialogOpen = false;
-            Render();
-        }
+        if (ShowDialogPaused(dialog) != DialogResult.OK || dialog.Selected is not { } w)
+            return;
+        _source = w;
+        _settings.SourceTitle = w.Title;
+        _settings.SourceProcess = w.ProcessName;
+        _settings.Save();
+        _reader.ForgetPosition();
+        _error = null;
+        _misses = 0;
+        Render();
     }
 
-    /// <summary>開啟設定視窗；開著時不處理熱鍵，避免設定按鍵時順手觸發。</summary>
-    private void ShowDialogPaused(Form dialog)
+    protected override void OnDialogClosed()
     {
-        _dialogOpen = true;
-        try
-        {
-            using (dialog)
-                dialog.ShowDialog(this);
-        }
-        finally
-        {
-            _dialogOpen = false;
-            _respawn.ClearPresses();
-            Render();
-        }
+        _respawn.ClearPresses();
+        Render();
     }
 
     // ───────────── 開始／暫停／重置 ─────────────
 
-    private void OnGlobalKey(Keys key)
+    protected override void OnHotkey(Keys key)
     {
-        if (_dialogOpen)
-            return;
         if (key == _settings.StartKey) ToggleStart();
         else if (key == _settings.ResetKey) ResetSession();
         else if (_settings.ShowRespawn && _respawn.HandleKey(key)) Render();
@@ -299,11 +167,13 @@ public sealed class TrackerForm : Form
         Render();
     }
 
-    private void OnTick()
+    protected override void OnTick()
     {
         if (_session.State == SessionState.Running && !_reading && DateTime.Now >= _nextRead)
             _ = ReadOnceAsync();
         Render();
+        // 生怪倒數在跑時要即時更新秒數；其他內容每秒變一次，放慢省資源
+        TickInterval = _settings.ShowRespawn && _respawn.State.Phase == RespawnPhase.Counting ? FastTick : SlowTick / 2;
     }
 
     private async Task ReadOnceAsync()
@@ -445,15 +315,5 @@ public sealed class TrackerForm : Form
         if (_respawn.Uses(_settings.StartKey) || _respawn.Uses(_settings.ResetKey))
             caption = "按鍵和經驗效率重複，請到「按鍵設定」修改";
         return new RespawnStrip(digits, caption, state.Fraction, state.IsWarning, state.Phase == RespawnPhase.Idle);
-    }
-
-    protected override void OnFormClosing(FormClosingEventArgs e)
-    {
-        _settings.WindowX = Location.X;
-        _settings.WindowY = Location.Y;
-        _settings.Save();
-        _hook?.Dispose();
-        _tick.Dispose();
-        base.OnFormClosing(e);
     }
 }

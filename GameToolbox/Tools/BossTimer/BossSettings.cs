@@ -1,4 +1,5 @@
-using System.Text.Json;
+using GameToolbox.Common;
+using GameToolbox.Platform;
 
 namespace GameToolbox.Tools.BossTimer;
 
@@ -16,7 +17,7 @@ public sealed class BossSlot
 }
 
 /// <summary>一組有名稱的倒數器設定（例如一隻 BOSS）：五個倒數器的啟用狀態、名稱、秒數、自動循環，以及剩幾秒轉紅。</summary>
-public sealed class BossPreset
+public sealed class BossPreset : IPreset<BossPreset>
 {
     public string Name { get; set; } = "";
     public List<BossSlot> Slots { get; set; } = new();
@@ -31,7 +32,7 @@ public sealed class BossPreset
 }
 
 /// <summary>BOSS 技能冷卻計時器的設定，存在 %AppData%\GameToolbox\boss-timer.json。</summary>
-public sealed class BossSettings
+public sealed class BossSettings : IFloatingSettings
 {
     public const int MaxSlots = 5;
     public const string DefaultPresetName = "預設";
@@ -105,38 +106,14 @@ public sealed class BossSettings
 
     public const int MaxSeconds = 24 * 3600 - 1;
 
-    private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GameToolbox", "boss-timer.json");
-
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private static readonly string FilePath = JsonFile.AppDataPath("GameToolbox", "boss-timer.json");
 
     public static BossSettings Load()
     {
-        BossSettings settings = new();
-        try
-        {
-            if (File.Exists(FilePath))
-                settings = JsonSerializer.Deserialize<BossSettings>(File.ReadAllText(FilePath)) ?? new BossSettings();
-        }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            MessageBox.Show($"讀取設定失敗，將使用預設值。\n{ex.Message}", "BOSS 技能計時");
-            settings = new BossSettings();
-        }
+        var settings = JsonFile.Load<BossSettings>(FilePath, "BOSS 技能計時");
         settings.Normalize();
         return settings;
     }
 
-    public void Save()
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOptions));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            MessageBox.Show($"儲存設定失敗：\n{ex.Message}", "BOSS 技能計時");
-        }
-    }
+    public void Save() => JsonFile.Save(FilePath, this, "BOSS 技能計時");
 }

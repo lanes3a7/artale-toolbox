@@ -2,6 +2,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Runtime.InteropServices.WindowsRuntime;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
 
@@ -50,7 +51,7 @@ public static class OcrReader
             }
         }
 
-        using var bitmap = await ToSoftwareBitmapAsync(scaled);
+        using var bitmap = ToSoftwareBitmap(scaled);
         var result = await engine.RecognizeAsync(bitmap);
         return result.Text;
     }
@@ -105,7 +106,7 @@ public static class OcrReader
             page.UnlockBits(dst);
         }
 
-        using var bitmap = await ToSoftwareBitmapAsync(page);
+        using var bitmap = ToSoftwareBitmap(page);
         var result = await engine.RecognizeAsync(bitmap);
         return result.Text;
     }
@@ -166,7 +167,7 @@ public static class OcrReader
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.DrawImage(source, new Rectangle(Point.Empty, scaled.Size));
         }
-        using var bitmap = await ToSoftwareBitmapAsync(scaled);
+        using var bitmap = ToSoftwareBitmap(scaled);
         var result = await engine.RecognizeAsync(bitmap);
 
         var lines = new List<OcrLine>();
@@ -181,13 +182,25 @@ public static class OcrReader
         return lines;
     }
 
-    private static async Task<SoftwareBitmap> ToSoftwareBitmapAsync(Bitmap bmp)
+    /// <summary>
+    /// 把像素直接複製成 OCR 用的 SoftwareBitmap（BGRA）。
+    /// 以前是先存成 PNG 再解碼，每次辨識都多做一次壓縮與解壓，現在省掉這段。
+    /// </summary>
+    private static SoftwareBitmap ToSoftwareBitmap(Bitmap bmp)
     {
-        using var png = new MemoryStream();
-        bmp.Save(png, ImageFormat.Png);
-        png.Position = 0;
-        var decoder = await BitmapDecoder.CreateAsync(png.AsRandomAccessStream());
-        return await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
+        int w = bmp.Width, h = bmp.Height, row = w * 4;
+        var data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppPArgb);
+        try
+        {
+            var pixels = new byte[row * h];
+            for (int y = 0; y < h; y++)
+                System.Runtime.InteropServices.Marshal.Copy(data.Scan0 + y * data.Stride, pixels, y * row, row);
+            return SoftwareBitmap.CreateCopyFromBuffer(pixels.AsBuffer(), BitmapPixelFormat.Bgra8, w, h, BitmapAlphaMode.Premultiplied);
+        }
+        finally
+        {
+            bmp.UnlockBits(data);
+        }
     }
 
     /// <summary>

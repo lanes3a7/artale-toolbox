@@ -1,9 +1,10 @@
-using System.Text.Json;
+using GameToolbox.Common;
+using GameToolbox.Platform;
 
 namespace GameToolbox.Tools.ExpTracker;
 
 /// <summary>經驗效率浮窗的設定，存在 %AppData%\GameToolbox\exp-tracker.json。</summary>
-public sealed class TrackerSettings
+public sealed class TrackerSettings : IFloatingSettings
 {
     public Keys StartKey { get; set; } = Keys.F7;
     public Keys ResetKey { get; set; } = Keys.F8;
@@ -23,33 +24,10 @@ public sealed class TrackerSettings
 
     public static readonly int[] Intervals = { 5, 10, 15, 30, 60 };
 
-    private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GameToolbox", "exp-tracker.json");
+    private static readonly string FilePath = JsonFile.AppDataPath("GameToolbox", "exp-tracker.json");
 
-    public static TrackerSettings Load()
-    {
-        try
-        {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<TrackerSettings>(File.ReadAllText(FilePath)) ?? new TrackerSettings();
-        }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            // 讀不到上次的設定就用預設值
-        }
-        return new TrackerSettings();
-    }
+    // 讀不到上次的設定就用預設值；記不住設定不影響使用，不跳訊息
+    public static TrackerSettings Load() => JsonFile.Load<TrackerSettings>(FilePath);
 
-    public void Save()
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // 記不住設定不影響使用
-        }
-    }
+    public void Save() => JsonFile.Save(FilePath, this);
 }

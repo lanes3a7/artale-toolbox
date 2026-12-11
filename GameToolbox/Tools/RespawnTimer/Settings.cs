@@ -1,11 +1,10 @@
-using System.Text.Json;
-
 using GameToolbox.Common;
+using GameToolbox.Platform;
 
 namespace GameToolbox.Tools.RespawnTimer;
 
 /// <summary>使用者設定，存於 %AppData%\RespawnTimer\settings.json。</summary>
-public sealed class Settings
+public sealed class Settings : IFloatingSettings
 {
     /// <summary>按一下就重置的鍵（含 Ctrl / Shift / Alt 修飾鍵）。</summary>
     public Keys ResetKey { get; set; } = Keys.F1;
@@ -86,42 +85,14 @@ public sealed class Settings
         return times;
     }
 
-    private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "RespawnTimer", "settings.json");
-
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private static readonly string FilePath = JsonFile.AppDataPath("RespawnTimer", "settings.json");
 
     public static Settings Load()
     {
-        try
-        {
-            if (File.Exists(FilePath))
-            {
-                var loaded = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
-                loaded.EnsurePresets();
-                return loaded;
-            }
-        }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            MessageBox.Show($"讀取設定失敗，將使用預設值。\n{ex.Message}", "重生計時器");
-        }
-        var fresh = new Settings();
-        fresh.EnsurePresets();
-        return fresh;
+        var settings = JsonFile.Load<Settings>(FilePath, "重生計時器");
+        settings.EnsurePresets();
+        return settings;
     }
 
-    public void Save()
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOptions));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            MessageBox.Show($"儲存設定失敗：\n{ex.Message}", "重生計時器");
-        }
-    }
+    public void Save() => JsonFile.Save(FilePath, this, "重生計時器");
 }

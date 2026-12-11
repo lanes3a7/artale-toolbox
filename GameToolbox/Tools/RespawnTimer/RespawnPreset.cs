@@ -1,7 +1,9 @@
+using GameToolbox.Common;
+
 namespace GameToolbox.Tools.RespawnTimer;
 
 /// <summary>一組有名稱的重生秒數（例如「魚屋」），可以存多組、隨時切換套用。</summary>
-public sealed class RespawnPreset
+public sealed class RespawnPreset : IPreset<RespawnPreset>
 {
     public string Name { get; set; } = "";
     public double FirstRespawnSeconds { get; set; } = 25;
@@ -47,30 +49,4 @@ public sealed class RespawnPreset
     }
 
     public override string ToString() => Name;
-}
-
-/// <summary>右鍵選單的「套用方案」子選單，生怪倒數與經驗效率浮窗共用。</summary>
-public static class PresetMenu
-{
-    /// <summary>每次展開時依目前的方案重建項目；點選即套用並存檔，再呼叫 <paramref name="applied"/>。</summary>
-    public static ToolStripMenuItem Create(Settings settings, Action applied)
-    {
-        var menu = new ToolStripMenuItem("套用方案");
-        menu.DropDownItems.Add(new ToolStripMenuItem("(無)")); // 佔位，讓子選單箭頭出現
-        menu.DropDownOpening += (_, _) =>
-        {
-            menu.DropDownItems.Clear();
-            foreach (var preset in settings.Presets)
-            {
-                var p = preset;
-                menu.DropDownItems.Add(new ToolStripMenuItem(p.Summary, null, (_, _) =>
-                {
-                    settings.ApplyPreset(p);
-                    applied();
-                })
-                { Checked = p.Name == settings.ActivePreset });
-            }
-        };
-        return menu;
-    }
 }

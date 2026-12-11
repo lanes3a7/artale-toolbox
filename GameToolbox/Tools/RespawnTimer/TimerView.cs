@@ -18,7 +18,7 @@ public sealed class TimerView : Control
     private readonly Font _minimalStatusFont = new("Microsoft JhengHei UI", 9);
 
     // 一般版：數字用描邊路徑繪製，字型取第一個存在的粗黑字體
-    private readonly FontFamily _adventureDigitFamily = PickFamily("Segoe UI Black", "Arial Black", "Arial");
+    private readonly FontFamily _adventureDigitFamily = Gfx.PickFamily("Segoe UI Black", "Arial Black", "Arial");
     private readonly Font _adventureStatusFont = new("Microsoft JhengHei UI", 9, FontStyle.Bold);
     private readonly Font _adventureTitleFont = new("Microsoft JhengHei UI", 8.5f, FontStyle.Bold);
 
@@ -146,18 +146,6 @@ public sealed class TimerView : Control
         var statusRect = new Rectangle(0, (int)(118 * scale), Width, (int)(24 * scale));
         TextRenderer.DrawText(g, _status, _adventureStatusFont, statusRect, Gfx.Brown,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-    }
-
-    private static FontFamily PickFamily(params string[] names)
-    {
-        using var installed = new InstalledFontCollection();
-        foreach (var name in names)
-        {
-            var match = installed.Families.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase));
-            if (match is not null)
-                return new FontFamily(match.Name);
-        }
-        return FontFamily.GenericSansSerif;
     }
 
     protected override void Dispose(bool disposing)

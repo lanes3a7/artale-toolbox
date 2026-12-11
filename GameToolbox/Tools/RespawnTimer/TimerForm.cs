@@ -79,6 +79,7 @@ public sealed class TimerForm : Form
         var menu = new ContextMenuStrip();
         menu.Items.Add("按鍵設定…", null, (_, _) => ShowDialogPaused(new KeySettingsForm(_settings)));
         menu.Items.Add("計時設定…", null, (_, _) => ShowDialogPaused(new SettingsForm(_settings)));
+        menu.Items.Add(PresetMenu.Create(_settings, Render));
         menu.Items.Add("立即重置", null, (_, _) => Reset());
         menu.Items.Add("停止計時", null, (_, _) => { _counter.Stop(); Render(); });
         menu.Items.Add(new ToolStripSeparator());

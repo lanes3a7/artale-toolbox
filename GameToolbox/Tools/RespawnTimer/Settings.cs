@@ -38,6 +38,38 @@ public sealed class Settings
     /// <summary>剩餘幾秒時轉為紅字。</summary>
     public double WarnSeconds { get; set; } = 5;
 
+    /// <summary>
+    /// 存下來的秒數方案（不同地圖、不同王的重生時間）。上面的秒數是目前使用中的值，套用方案時從方案複製過來。
+    /// </summary>
+    public List<RespawnPreset> Presets { get; set; } = new();
+
+    /// <summary>目前套用的方案名稱。</summary>
+    public string? ActivePreset { get; set; }
+
+    /// <summary>舊版設定沒有方案時，把目前的秒數存成這個名稱的方案。</summary>
+    public const string DefaultPresetName = "魚屋";
+
+    /// <summary>套用方案：把方案的秒數複製成目前使用中的值並存檔。</summary>
+    public void ApplyPreset(RespawnPreset preset)
+    {
+        preset.ApplyTo(this);
+        ActivePreset = preset.Name;
+        Save();
+    }
+
+    private void EnsurePresets()
+    {
+        Presets ??= new();
+        Presets.RemoveAll(p => string.IsNullOrWhiteSpace(p.Name));
+        if (Presets.Count == 0)
+        {
+            Presets.Add(RespawnPreset.From(DefaultPresetName, this));
+            ActivePreset = DefaultPresetName;
+        }
+        if (ActivePreset is null || Presets.All(p => p.Name != ActivePreset))
+            ActivePreset = Presets[0].Name;
+    }
+
     /// <summary>外觀主題 Id（見 Theme.All）。</summary>
     public string Theme { get; set; } = "normal";
 
@@ -65,13 +97,19 @@ public sealed class Settings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+            {
+                var loaded = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+                loaded.EnsurePresets();
+                return loaded;
+            }
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
             MessageBox.Show($"讀取設定失敗，將使用預設值。\n{ex.Message}", "重生計時器");
         }
-        return new Settings();
+        var fresh = new Settings();
+        fresh.EnsurePresets();
+        return fresh;
     }
 
     public void Save()

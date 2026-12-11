@@ -131,6 +131,7 @@ public sealed class TrackerForm : Form
         respawn.DropDownItems.Add("停止計時", null, (_, _) => { _respawn.Stop(); Render(); });
         respawn.DropDownItems.Add(new ToolStripSeparator());
         respawn.DropDownItems.Add("計時設定…", null, (_, _) => ShowDialogPaused(new GameToolbox.Tools.RespawnTimer.SettingsForm(_respawn.Settings)));
+        respawn.DropDownItems.Add(PresetMenu.Create(_respawn.Settings, Render));
         menu.Items.Add(respawn);
         menu.Items.Add(new ToolStripSeparator());
 

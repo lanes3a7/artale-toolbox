@@ -1,4 +1,5 @@
 using GameToolbox.Tools.AccCalculator;
+using GameToolbox.Tools.BossTimer;
 using GameToolbox.Tools.ExpCalculator;
 using GameToolbox.Tools.ExpTracker;
 using GameToolbox.Tools.RespawnTimer;
@@ -14,5 +15,6 @@ public static class ToolRegistry
         new ExpCalculatorTool(),
         new AccCalculatorTool(),
         new ExpTrackerTool(),
+        new BossTimerTool(),
     };
 }

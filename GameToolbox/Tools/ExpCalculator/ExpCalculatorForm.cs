@@ -48,6 +48,20 @@ public sealed class ExpCalculatorForm : Form
     private bool _loading;      // 載入上次輸入時不重算
     private bool _recalculating; // 重算中調整欄位上限會再觸發事件，避免重入
 
+    /// <summary>
+    /// 整個視窗（含所有子控制項）先在背景畫好再一次顯示（WS_EX_COMPOSITED）。
+    /// 版面上很多透明背景的控制項疊在自繪的米色面板上，切換選項時會一個接一個重畫背景，不這樣會明顯閃爍。
+    /// </summary>
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle |= 0x02000000; // WS_EX_COMPOSITED
+            return cp;
+        }
+    }
+
     public ExpCalculatorForm()
     {
         Icon = GameToolbox.Platform.AppShell.AppIcon;

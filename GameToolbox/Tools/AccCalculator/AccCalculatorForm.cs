@@ -64,6 +64,20 @@ public sealed class AccCalculatorForm : Form
 
     private bool _updating; // 程式在填欄位時不重算、不清掉怪物選取
 
+    /// <summary>
+    /// 整個視窗（含所有子控制項）先在背景畫好再一次顯示（WS_EX_COMPOSITED）。
+    /// 版面上很多透明背景的控制項疊在自繪的米色面板上，切換選項時會一個接一個重畫背景，不這樣會明顯閃爍。
+    /// </summary>
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle |= 0x02000000; // WS_EX_COMPOSITED
+            return cp;
+        }
+    }
+
     public AccCalculatorForm()
     {
         Icon = GameToolbox.Platform.AppShell.AppIcon;
@@ -134,7 +148,14 @@ public sealed class AccCalculatorForm : Form
             n.ValueChanged += (_, _) => Recalculate();
             n.TextChanged += (_, _) => Recalculate();
         }
-        _physical.CheckedChanged += (_, _) => { UpdateAttackType(); Recalculate(); };
+        _physical.CheckedChanged += (_, _) =>
+        {
+            // 顯示／隱藏幸運欄位會重排版面，等全部改完再一次排
+            SuspendLayout();
+            UpdateAttackType();
+            Recalculate();
+            ResumeLayout(true);
+        };
         Recalculate();
     }
 

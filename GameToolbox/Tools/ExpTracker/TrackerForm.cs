@@ -23,6 +23,11 @@ public sealed class TrackerForm : Form
     private KeyboardHook? _hook;
     private bool _dialogOpen;
     private bool _reading;
+
+    // 讀不到時 1 秒後馬上重讀（畫面常只是被特效、傷害數字擋一下），連續失敗 3 次才顯示錯誤
+    private const int MissesBeforeError = 3;
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(1);
+    private int _misses;
     private DateTime _nextRead = DateTime.MaxValue;
     private string? _error;
     private Point _dragStart;
@@ -201,6 +206,7 @@ public sealed class TrackerForm : Form
                 _settings.Save();
                 _reader.ForgetPosition();
                 _error = null;
+                _misses = 0;
             }
         }
         finally
@@ -243,6 +249,7 @@ public sealed class TrackerForm : Form
         {
             _session.Pause(now);
             _nextRead = DateTime.MaxValue;
+            _misses = 0;
         }
         else
         {
@@ -255,6 +262,7 @@ public sealed class TrackerForm : Form
     private void ResetSession()
     {
         _session.Reset();
+        _misses = 0;
         _nextRead = DateTime.MaxValue;
         _error = null;
         Render();
@@ -281,14 +289,33 @@ public sealed class TrackerForm : Form
 
         _reading = true;
         Render();
+        bool retrySoon = false;
         try
         {
             var outcome = await _reader.ReadAsync(_source.Handle);
             if (IsDisposed) return;
-            if (outcome.Reading is { } reading)
-                _error = _session.Add(reading) ? null : "讀到的等級不合理，已略過這次";
+            string? failure = outcome.Reading is { } reading
+                ? (_session.Add(reading) ? null : "讀到的等級不合理，已略過")
+                : outcome.Error;
+
+            if (failure is null)
+            {
+                _misses = 0;
+                _error = null;
+            }
+            else if (!outcome.CanRetry)
+            {
+                _misses = MissesBeforeError; // 擷取失敗：重讀也沒用，直接提示
+                _error = failure;
+            }
+            else if (++_misses < MissesBeforeError)
+            {
+                retrySoon = true; // 先不提示，1 秒後重讀
+            }
             else
-                _error = outcome.Error;
+            {
+                _error = failure;
+            }
         }
         catch (Exception ex) when (ex is InvalidOperationException or COMException or ArgumentException)
         {
@@ -297,8 +324,9 @@ public sealed class TrackerForm : Form
         finally
         {
             _reading = false;
-            // 間隔從這次讀完開始算，辨識較慢時也不會一次接一次
-            _nextRead = _session.State == SessionState.Running ? DateTime.Now.AddSeconds(_settings.IntervalSeconds) : DateTime.MaxValue;
+            // 間隔從這次讀完開始算，辨識較慢時也不會一次接一次；已提示錯誤後恢復正常間隔，不會每秒一直重讀
+            var delay = retrySoon ? RetryDelay : TimeSpan.FromSeconds(_settings.IntervalSeconds);
+            _nextRead = _session.State == SessionState.Running ? DateTime.Now + delay : DateTime.MaxValue;
             if (!IsDisposed) Render();
         }
     }

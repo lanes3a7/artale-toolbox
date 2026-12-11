@@ -5,7 +5,10 @@ using GameToolbox.Tools.ExpCalculator;
 namespace GameToolbox.Tools.ExpTracker;
 
 /// <summary>讀一次的結果：成功時有讀值，失敗時有原因。</summary>
-public sealed record ReadOutcome(ExpReading? Reading, string? Error);
+/// <param name="CanRetry">
+/// 失敗時馬上重讀有沒有機會成功：畫面一時被擋住、讀錯可以；視窗關掉或最小化（擷取失敗）重讀也沒用。
+/// </param>
+public sealed record ReadOutcome(ExpReading? Reading, string? Error, bool CanRetry = true);
 
 /// <summary>
 /// 擷取來源視窗並讀出等級與經驗值。
@@ -36,7 +39,7 @@ public sealed class ExpSnapshotReader
         string? error = null;
         using var shot = await Task.Run(() => WindowCapture.CaptureClient(window, out error));
         if (shot is null)
-            return new ReadOutcome(null, error ?? "擷取失敗");
+            return new ReadOutcome(null, error ?? "擷取失敗", CanRetry: false);
         var time = DateTime.Now;
 #pragma warning disable CS0162 // MobileEnabled 是常數，其中一邊永遠不會執行
         return MobileEnabled ? await ReadMobileAsync(shot, time) : await ReadPcAsync(shot, time);

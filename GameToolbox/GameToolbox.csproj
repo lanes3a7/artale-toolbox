@@ -10,7 +10,7 @@
     <AssemblyName>GameToolbox</AssemblyName>
     <RootNamespace>GameToolbox</RootNamespace>
     <!-- 版本規則：新增工具升大版（2.0、3.0…），修正或調整既有功能升小版（1.1、1.2…）。改版時同步更新 CHANGELOG.md 並打 git tag。 -->
-    <Version>2.8.0</Version>
+    <Version>2.9.0</Version>
     <Product>遊戲小工具箱</Product>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>app.ico</ApplicationIcon>

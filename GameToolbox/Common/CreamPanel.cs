@@ -7,6 +7,23 @@ public class CreamPanel : Panel
 {
     public bool Highlight { get; set; }
 
+    /// <summary>
+    /// 面板內所有控制項先在背景畫好再一次顯示（WS_EX_COMPOSITED），避免內容變動時一個個重畫而閃爍。
+    /// 只用在沒有清單、表格等可捲動控制項的面板：捲動時會整塊重畫，反而很卡。須在建立時設定。
+    /// </summary>
+    public bool Composited { get; init; }
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            if (Composited)
+                cp.ExStyle |= 0x02000000; // WS_EX_COMPOSITED
+            return cp;
+        }
+    }
+
     public CreamPanel()
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |

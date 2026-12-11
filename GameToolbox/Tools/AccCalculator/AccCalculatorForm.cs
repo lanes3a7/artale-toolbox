@@ -64,20 +64,6 @@ public sealed class AccCalculatorForm : Form
 
     private bool _updating; // 程式在填欄位時不重算、不清掉怪物選取
 
-    /// <summary>
-    /// 整個視窗（含所有子控制項）先在背景畫好再一次顯示（WS_EX_COMPOSITED）。
-    /// 版面上很多透明背景的控制項疊在自繪的米色面板上，切換選項時會一個接一個重畫背景，不這樣會明顯閃爍。
-    /// </summary>
-    protected override CreateParams CreateParams
-    {
-        get
-        {
-            var cp = base.CreateParams;
-            cp.ExStyle |= 0x02000000; // WS_EX_COMPOSITED
-            return cp;
-        }
-    }
-
     public AccCalculatorForm()
     {
         Icon = GameToolbox.Platform.AppShell.AppIcon;
@@ -194,7 +180,8 @@ public sealed class AccCalculatorForm : Form
 
     private Control BuildCharacterPanel()
     {
-        var panel = new CreamPanel { Dock = DockStyle.Fill, Margin = new Padding(8, 0, 0, 0), Padding = new Padding(14, 10, 14, 12) };
+        // 切換物理／魔法、重算命中率時變動最多的區塊：整塊一起畫，不閃爍（左邊怪物面板有清單要捲動，不能這樣做）
+        var panel = new CreamPanel { Composited = true, Dock = DockStyle.Fill, Margin = new Padding(8, 0, 0, 0), Padding = new Padding(14, 10, 14, 12) };
         var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, BackColor = Color.Transparent };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));

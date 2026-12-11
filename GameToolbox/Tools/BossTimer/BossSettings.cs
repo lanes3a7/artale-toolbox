@@ -2,17 +2,20 @@ using System.Text.Json;
 
 namespace GameToolbox.Tools.BossTimer;
 
-/// <summary>一個倒數器的內容（名稱、秒數、是否啟用）。按鍵不在這裡，見 <see cref="BossSettings.Keys"/>。</summary>
+/// <summary>一個倒數器（BOSS 的一個技能）的內容：名稱、冷卻秒數、是否啟用、是否自動循環。按鍵不在這裡，見 <see cref="BossSettings.Keys"/>。</summary>
 public sealed class BossSlot
 {
     public string Name { get; set; } = "";
     public int Seconds { get; set; } = 600;
     public bool Enabled { get; set; }
 
+    /// <summary>自動循環：時間到後自動從頭再倒數，不用再按重置鍵（固定間隔施放的技能）。</summary>
+    public bool Loop { get; set; }
+
     public BossSlot Clone() => (BossSlot)MemberwiseClone();
 }
 
-/// <summary>一組有名稱的倒數器設定：五個倒數器的啟用狀態、名稱、秒數，以及剩幾秒轉紅。</summary>
+/// <summary>一組有名稱的倒數器設定（例如一隻 BOSS）：五個倒數器的啟用狀態、名稱、秒數、自動循環，以及剩幾秒轉紅。</summary>
 public sealed class BossPreset
 {
     public string Name { get; set; } = "";
@@ -27,7 +30,7 @@ public sealed class BossPreset
     public override string ToString() => Name;
 }
 
-/// <summary>BOSS 計時器的設定，存在 %AppData%\GameToolbox\boss-timer.json。</summary>
+/// <summary>BOSS 技能冷卻計時器的設定，存在 %AppData%\GameToolbox\boss-timer.json。</summary>
 public sealed class BossSettings
 {
     public const int MaxSlots = 5;
@@ -50,7 +53,7 @@ public sealed class BossSettings
 
     public static Keys DefaultKey(int index) => System.Windows.Forms.Keys.Control | (System.Windows.Forms.Keys.D1 + index);
 
-    public static BossSlot DefaultSlot(int index) => new() { Name = $"BOSS {index + 1}", Seconds = 600, Enabled = index == 0 };
+    public static BossSlot DefaultSlot(int index) => new() { Name = $"技能 {index + 1}", Seconds = 600, Enabled = index == 0 };
 
     /// <summary>套用方案：把方案的倒數器複製成目前使用中的值並存檔。</summary>
     public void ApplyPreset(BossPreset preset)
@@ -95,7 +98,7 @@ public sealed class BossSettings
         if (slots.Count > MaxSlots) slots.RemoveRange(MaxSlots, slots.Count - MaxSlots);
         for (int i = 0; i < slots.Count; i++)
         {
-            if (string.IsNullOrWhiteSpace(slots[i].Name)) slots[i].Name = $"BOSS {i + 1}";
+            if (string.IsNullOrWhiteSpace(slots[i].Name)) slots[i].Name = $"技能 {i + 1}";
             slots[i].Seconds = Math.Clamp(slots[i].Seconds, 1, MaxSeconds);
         }
     }
@@ -117,7 +120,7 @@ public sealed class BossSettings
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
-            MessageBox.Show($"讀取設定失敗，將使用預設值。\n{ex.Message}", "BOSS 計時器");
+            MessageBox.Show($"讀取設定失敗，將使用預設值。\n{ex.Message}", "BOSS 技能計時");
             settings = new BossSettings();
         }
         settings.Normalize();
@@ -133,7 +136,7 @@ public sealed class BossSettings
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show($"儲存設定失敗：\n{ex.Message}", "BOSS 計時器");
+            MessageBox.Show($"儲存設定失敗：\n{ex.Message}", "BOSS 技能計時");
         }
     }
 }

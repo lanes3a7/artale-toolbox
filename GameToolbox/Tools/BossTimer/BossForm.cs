@@ -8,7 +8,8 @@ using GameToolbox.Tools.RespawnTimer;
 namespace GameToolbox.Tools.BossTimer;
 
 /// <summary>
-/// BOSS 計時器浮窗：最多五個倒數器，各自有重置鍵。按下重置鍵就從設定的秒數重新倒數。
+/// BOSS 技能冷卻計時浮窗：最多五個倒數器（每個對應一個技能），各自有重置鍵。
+/// 看到 BOSS 放技能時按重置鍵，從冷卻秒數重新倒數；勾了自動循環的倒數器時間到會自動重來。
 /// 浮窗高度隨啟用的倒數器數量變化。左鍵拖曳移動，右鍵開選單。
 /// </summary>
 public sealed class BossForm : Form
@@ -28,7 +29,7 @@ public sealed class BossForm : Form
     public BossForm()
     {
         Icon = AppShell.AppIcon;
-        Text = "BOSS 計時器";
+        Text = "BOSS 技能計時";
         FormBorderStyle = FormBorderStyle.None;
         TopMost = true;
         ShowInTaskbar = true;
@@ -62,7 +63,7 @@ public sealed class BossForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"{ex.Message}\n熱鍵將無法使用，只能從右鍵選單手動重置。", "BOSS 計時器");
+            MessageBox.Show($"{ex.Message}\n熱鍵將無法使用，只能從右鍵選單手動重置。", "BOSS 技能計時");
         }
         Render();
     }
@@ -252,17 +253,32 @@ public sealed class BossForm : Form
                 continue;
             }
             double elapsed = Stopwatch.GetElapsedTime(start).TotalSeconds;
+            string hint = slot.Loop ? $"循環・{key} 重置" : $"按 {key} 重置";
+            if (slot.Loop && elapsed >= slot.Seconds)
+            {
+                // 自動循環：每輪結束後從頭再倒數，剛結束的前幾秒顯示「施放!」
+                double phase = elapsed % slot.Seconds;
+                if (phase < LoopFlashSeconds(slot.Seconds))
+                {
+                    rows.Add(new BossRow(slot.Name, hint, "施放!", 1, BossRowState.Due));
+                    continue;
+                }
+                elapsed = phase;
+            }
             double remaining = slot.Seconds - elapsed;
             if (remaining <= 0)
             {
-                rows.Add(new BossRow(slot.Name, $"已出現 {Format(-remaining)}", "出現!", 1, BossRowState.Due));
+                rows.Add(new BossRow(slot.Name, $"冷卻好了 {Format(-remaining)}", "施放!", 1, BossRowState.Due));
                 continue;
             }
             var state = remaining <= _settings.WarnSeconds ? BossRowState.Warning : BossRowState.Running;
-            rows.Add(new BossRow(slot.Name, $"按 {key} 重置", Format(Math.Ceiling(remaining)), remaining / slot.Seconds, state));
+            rows.Add(new BossRow(slot.Name, hint, Format(Math.Ceiling(remaining)), remaining / slot.Seconds, state));
         }
         _view.Display(rows);
     }
+
+    /// <summary>自動循環時，每輪結束後「施放!」停留的秒數（冷卻很短時縮短，避免看不到倒數）。</summary>
+    private static double LoopFlashSeconds(int cooldown) => Math.Min(2.0, cooldown / 3.0);
 
     /// <summary>秒數顯示成 m:ss，超過一小時顯示 h:mm:ss。</summary>
     private static string Format(double seconds)

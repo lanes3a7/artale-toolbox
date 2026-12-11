@@ -5,8 +5,8 @@ namespace GameToolbox.Tools.BossTimer;
 
 public sealed class BossTimerTool : ITool
 {
-    public string Name => "BOSS 計時器";
-    public string Description => "最多五個倒數器，各自的按鍵與秒數，打王時記住每隻 BOSS 的重生時間。";
+    public string Name => "BOSS 技能計時";
+    public string Description => "幫 BOSS 的技能冷卻計時：最多五個倒數器，各自的按鍵與秒數，可自動循環。";
 
     public Form CreateWindow() => new BossForm();
 

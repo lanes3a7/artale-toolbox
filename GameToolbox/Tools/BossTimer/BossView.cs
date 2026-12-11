@@ -13,7 +13,7 @@ public enum BossRowState
     Running,
     /// <summary>剩下的秒數小於「轉紅」設定。</summary>
     Warning,
-    /// <summary>時間到，BOSS 應該已經出現。</summary>
+    /// <summary>冷卻結束，BOSS 隨時會放這個技能。</summary>
     Due,
 }
 
@@ -21,7 +21,7 @@ public enum BossRowState
 public sealed record BossRow(string Name, string Hint, string Time, double Fraction, BossRowState State);
 
 /// <summary>
-/// BOSS 計時器浮窗的畫面：每個啟用中的倒數器一列，列數決定視窗高度（見 <see cref="SizeFor"/>）。
+/// BOSS 技能冷卻計時浮窗的畫面：每個啟用中的倒數器一列，列數決定視窗高度（見 <see cref="SizeFor"/>）。
 /// 外觀沿用重生計時器的「一般」「極簡」兩種主題。
 /// </summary>
 public sealed class BossView : Control
@@ -122,7 +122,7 @@ public sealed class BossView : Control
             g.FillPath(fill, path);
             g.DrawPath(border, path);
         }
-        Gfx.OutlinedText(g, "BOSS 計時", _titleFont.FontFamily, FontStyle.Bold, 12f, tab,
+        Gfx.OutlinedText(g, "技能冷卻", _titleFont.FontFamily, FontStyle.Bold, 12f, tab,
             Color.White, Color.FromArgb(150, 70, 20), 3f);
 
         if (_rows.Count == 0)
@@ -184,7 +184,7 @@ public sealed class BossView : Control
     {
         float scale = Width / (float)MinWidth;
         g.Clear(Color.White);
-        DrawText(g, "BOSS 計時", _hintFont, new RectangleF(0, 4, MinWidth, 20), Color.DimGray,
+        DrawText(g, "BOSS 技能冷卻", _hintFont, new RectangleF(0, 4, MinWidth, 20), Color.DimGray,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter, scale);
 
         if (_rows.Count == 0)

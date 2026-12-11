@@ -4,9 +4,9 @@ using GameToolbox.Tools.RespawnTimer;
 namespace GameToolbox.Tools.BossTimer;
 
 /// <summary>
-/// BOSS 計時器設定：方案、五個倒數器（啟用、名稱、時間、重置鍵）、剩幾秒轉紅。
+/// BOSS 技能計時設定：方案、五個倒數器（啟用、名稱、冷卻時間、自動循環、重置鍵）、剩幾秒轉紅。
 /// <para>
-/// 方案包含倒數器的啟用狀態、名稱、時間與轉紅秒數；重置鍵不隨方案變，固定對應第 1～5 個倒數器。
+/// 方案包含倒數器的啟用狀態、名稱、時間、自動循環與轉紅秒數；重置鍵不隨方案變，固定對應第 1～5 個倒數器。
 /// 選方案會把該方案帶進欄位；按「確定」套用選到的方案並把欄位存回這個方案；「另存新方案」用目前欄位新增方案。
 /// 方案的新增、刪除、修改都要按「確定」才會生效，按「取消」全部不算。
 /// </para>
@@ -19,6 +19,7 @@ public sealed class BossSettingsForm : Form
         public readonly TextBox Name = new() { Width = 130, MaxLength = 16, Anchor = AnchorStyles.Left };
         public readonly NumericUpDown Minutes = new() { Minimum = 0, Maximum = 1439, Width = 60, TextAlign = HorizontalAlignment.Right, Anchor = AnchorStyles.Left };
         public readonly NumericUpDown Seconds = new() { Minimum = 0, Maximum = 59, Width = 50, TextAlign = HorizontalAlignment.Right, Anchor = AnchorStyles.Left };
+        public readonly CheckBox Loop = new() { AutoSize = true, Anchor = AnchorStyles.None, Margin = new Padding(6, 6, 6, 3) };
         public readonly Button Key = new() { Width = 120, Height = 28, Anchor = AnchorStyles.Left };
         public Keys KeyValue;
 
@@ -26,7 +27,7 @@ public sealed class BossSettingsForm : Form
 
         public void SyncEnabled()
         {
-            Name.Enabled = Minutes.Enabled = Seconds.Enabled = Key.Enabled = Enabled.Checked;
+            Name.Enabled = Minutes.Enabled = Seconds.Enabled = Loop.Enabled = Key.Enabled = Enabled.Checked;
         }
     }
 
@@ -45,7 +46,7 @@ public sealed class BossSettingsForm : Form
         _settings = settings;
         _presets = settings.Presets.Select(p => p.Clone()).ToList();
 
-        Text = "BOSS 計時設定";
+        Text = "BOSS 技能計時設定";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         ShowInTaskbar = false;
@@ -68,8 +69,8 @@ public sealed class BossSettingsForm : Form
         presetRow.Controls.Add(_deleteButton);
 
         // 倒數器表格：啟用｜名稱｜時間（分、秒）｜重置鍵
-        var grid = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 7 };
-        foreach (var h in new[] { "啟用", "名稱", "時間", "", "", "", "重置鍵" })
+        var grid = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 8 };
+        foreach (var h in new[] { "啟用", "名稱", "冷卻時間", "", "", "", "自動循環", "重置鍵" })
             grid.Controls.Add(Header(h));
         for (int i = 0; i < _rows.Length; i++)
         {
@@ -83,6 +84,7 @@ public sealed class BossSettingsForm : Form
             grid.Controls.Add(Label("分", new Padding(0, 8, 4, 3)));
             grid.Controls.Add(row.Seconds);
             grid.Controls.Add(Label("秒", new Padding(0, 8, 10, 3)));
+            grid.Controls.Add(row.Loop);
             grid.Controls.Add(row.Key);
         }
 
@@ -93,9 +95,10 @@ public sealed class BossSettingsForm : Form
 
         var hint = new Label
         {
-            Text = "勾選要用的倒數器（最多五個），浮窗會依啟用的數量調整高度。\n" +
-                   "按下重置鍵就從設定的時間重新倒數。點重置鍵欄位後按下新按鍵，可搭配 Ctrl / Shift / Alt，Esc 取消。\n" +
-                   "方案會記住倒數器的啟用、名稱、時間與轉紅秒數；重置鍵固定，不隨方案改變。",
+            Text = "每個倒數器對應 BOSS 的一個技能，勾選要用的（最多五個），浮窗會依啟用的數量調整高度。\n" +
+                   "看到 BOSS 放技能時按重置鍵，從冷卻時間重新倒數；勾「自動循環」的倒數器時間到會自動重來，\n" +
+                   "適合固定間隔施放的技能。點重置鍵欄位後按下新按鍵，可搭配 Ctrl / Shift / Alt，Esc 取消。\n" +
+                   "方案會記住倒數器的啟用、名稱、時間、自動循環與轉紅秒數；重置鍵固定，不隨方案改變。",
             AutoSize = true,
             ForeColor = Color.DimGray,
             Margin = new Padding(3, 8, 3, 8),
@@ -190,6 +193,7 @@ public sealed class BossSettingsForm : Form
             var slot = i < p.Slots.Count ? p.Slots[i] : BossSettings.DefaultSlot(i);
             var row = _rows[i];
             row.Enabled.Checked = slot.Enabled;
+            row.Loop.Checked = slot.Loop;
             row.Name.Text = slot.Name;
             int sec = Math.Clamp(slot.Seconds, 1, BossSettings.MaxSeconds);
             row.Minutes.Value = sec / 60;
@@ -204,7 +208,8 @@ public sealed class BossSettingsForm : Form
         p.Slots = _rows.Select((row, i) => new BossSlot
         {
             Enabled = row.Enabled.Checked,
-            Name = row.Name.Text.Trim() is { Length: > 0 } name ? name : $"BOSS {i + 1}",
+            Loop = row.Loop.Checked,
+            Name = row.Name.Text.Trim() is { Length: > 0 } name ? name : $"技能 {i + 1}",
             Seconds = Math.Max(1, row.TotalSeconds),
         }).ToList();
         p.WarnSeconds = (int)_warn.Value;
@@ -231,7 +236,7 @@ public sealed class BossSettingsForm : Form
         }
         if (problem is null)
             return true;
-        MessageBox.Show(this, problem, "BOSS 計時設定", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        MessageBox.Show(this, problem, "BOSS 技能計時設定", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         return false;
     }
 

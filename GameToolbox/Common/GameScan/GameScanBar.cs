@@ -29,6 +29,11 @@ public sealed class GameScanBar : CreamPanel
     /// <summary>等級經驗值表；有給才會從畫面下方狀態列讀等級與經驗值（見 <see cref="StatScanner.ScanAsync"/>）。</summary>
     public Func<int, long>? ExpToNext { get; set; }
 
+    /// <summary>
+    /// 先試的快速讀法（例如只讀右下角經驗值條）；回傳 null 才改用 <see cref="StatScanner.ScanAsync"/> 整張圖辨識。
+    /// </summary>
+    public Func<Bitmap, Task<ScanResult?>>? ReadFirst { get; set; }
+
     /// <summary>辨識完成時呼叫（在 UI 執行緒）：填入欄位並回傳要顯示的訊息。</summary>
     public Func<ScanResult, ScanMessage> Apply { get; set; } = _ => new ScanMessage("", false);
 
@@ -152,7 +157,8 @@ public sealed class GameScanBar : CreamPanel
             }
 
             ShowStatus("辨識中…（通常幾秒；字很小時可能要十幾秒）", false);
-            var result = await StatScanner.ScanAsync(shot, fields, ExpToNext);
+            var result = (ReadFirst is null ? null : await ReadFirst(shot))
+                         ?? await StatScanner.ScanAsync(shot, fields, ExpToNext);
             if (IsDisposed) return;
             var message = Apply(result);
             ShowStatus(message.Text, message.IsError);

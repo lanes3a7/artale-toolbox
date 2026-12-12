@@ -2,6 +2,7 @@ using System.Globalization;
 using GameToolbox.Common;
 using GameToolbox.Common.GameScan;
 using GameToolbox.Platform;
+using GameToolbox.Tools.ExpTracker;
 
 namespace GameToolbox.Tools.ExpCalculator;
 
@@ -38,11 +39,15 @@ public sealed class ExpCalculatorForm : Form
     private readonly DataGridView _compareGrid = NewGrid("時間區間", "所需時間", "練功次數");
     private readonly DataGridView _levelGrid = NewGrid("等級", "升級所需經驗", "累計經驗");
 
-    private readonly GameScanBar _scanBar = new("按「擷取並辨識」自動帶入等級與目前經驗值（讀畫面下方的狀態列，或打開的角色資料視窗）。", 520)
+    private readonly GameScanBar _scanBar = new("按「擷取並辨識」自動帶入等級與目前經驗值（讀畫面右下角的經驗值條，不用打開角色資料視窗）。", 520)
     {
         Dock = DockStyle.Fill,
         Fields = () => new[] { StatField.Level, StatField.Exp },
         ExpToNext = ExpTable.ToNext,
+        // 先用經驗效率的讀法讀右下角經驗值條（等級由經驗值與百分比推算）；讀不到再整張圖找角色資料視窗
+        ReadFirst = async shot => await PcHudReader.ReadAsync(shot, null) is { } hud
+            ? new ScanResult(hud.Level, null, null, null, hud.Exp)
+            : null,
     };
 
     private bool _loading;      // 載入上次輸入時不重算
@@ -147,6 +152,8 @@ public sealed class ExpCalculatorForm : Form
             missing.Add("經驗值");
         }
 
+        if (found.Count == 0)
+            return new ScanMessage($"{DateTime.Now:HH:mm:ss} 讀不到經驗值：請確認畫面右下角的經驗值條沒有被擋住（或打開角色資料視窗）後再試。", true);
         var message = GameScanBar.Summarize(found, missing);
         // 遊戲顯示的升級所需經驗和經驗表不同時提醒（遊戲改版或表格有誤，計算結果可能不準）
         if (r.Level is int lv && r.ExpNeeded is long needed && needed != ExpTable.ToNext(lv))

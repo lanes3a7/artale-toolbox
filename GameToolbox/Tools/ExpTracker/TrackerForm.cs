@@ -9,7 +9,7 @@ namespace GameToolbox.Tools.ExpTracker;
 
 /// <summary>
 /// 置頂的經驗效率浮窗。開始後每隔固定秒數擷取遊戲視窗，
-/// 讀右下經驗值條的經驗值（等級由經驗值與百分比推算），算出每小時經驗、已獲得經驗與預估升級時間。左鍵拖曳移動，右鍵開選單。
+/// 讀右下經驗值條的經驗值（等級由經驗值與百分比推算），算出每 10 分鐘經驗、已獲得經驗與預估升級時間。左鍵拖曳移動，右鍵開選單。
 /// </summary>
 public sealed class TrackerForm : FloatingToolForm
 {
@@ -240,11 +240,11 @@ public sealed class TrackerForm : FloatingToolForm
         var s = _session;
         string start = KeyNames.Format(_settings.StartKey), reset = KeyNames.Format(_settings.ResetKey);
 
-        string headline = s.PerHour is double ph ? $"{Compact(ph)}/h" : "--/h";
+        string headline = s.PerTenMinutes is double p10 ? $"{Compact(p10)}/10分" : "--/10分";
         string sub = s.State switch
         {
             SessionState.Idle => $"按 {start} 開始　{reset} 重置",
-            _ when s.PercentPerHour is double pct => $"每小時 {pct:0.00}%",
+            _ when s.PercentPerTenMinutes is double pct => $"每 10 分鐘 {pct:0.00}%",
             SessionState.Paused => $"已暫停，按 {start} 繼續",
             _ => "等待第二次讀值…",
         };

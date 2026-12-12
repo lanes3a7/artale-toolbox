@@ -88,9 +88,12 @@ public sealed class ExpSession
     /// <summary>每小時經驗；量測時間太短（不到 1 秒）時為 null。</summary>
     public double? PerHour => MeasuredTime.TotalSeconds >= 1 ? Gained / MeasuredTime.TotalHours : null;
 
-    /// <summary>每小時經驗佔目前等級升級所需的百分比。</summary>
-    public double? PercentPerHour => PerHour is double ph && Last is { } last && ExpTable.ToNext(last.Level) is > 0 and var need
-        ? ph / need * 100 : null;
+    /// <summary>每 10 分鐘經驗（畫面顯示用）。</summary>
+    public double? PerTenMinutes => PerHour / 6;
+
+    /// <summary>每 10 分鐘經驗佔目前等級升級所需的百分比。</summary>
+    public double? PercentPerTenMinutes => PerTenMinutes is double p && Last is { } last && ExpTable.ToNext(last.Level) is > 0 and var need
+        ? p / need * 100 : null;
 
     /// <summary>目前等級的經驗百分比。</summary>
     public double? CurrentPercent => Last is { } last && ExpTable.ToNext(last.Level) is > 0 and var need

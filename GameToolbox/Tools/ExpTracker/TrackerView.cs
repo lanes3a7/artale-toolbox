@@ -5,8 +5,8 @@ using GameToolbox.Common;
 namespace GameToolbox.Tools.ExpTracker;
 
 /// <summary>浮窗要顯示的內容。</summary>
-/// <param name="Headline">大字：每小時經驗。</param>
-/// <param name="SubHeadline">大字下方：每小時百分比。</param>
+/// <param name="Headline">大字：每 10 分鐘經驗。</param>
+/// <param name="SubHeadline">大字下方：每 10 分鐘百分比。</param>
 /// <param name="Rows">標籤與數值（已獲得、計時、預估升級）。</param>
 /// <param name="Status">最下方狀態：目前等級／百分比、下次更新或錯誤。</param>
 /// <param name="Respawn">合併顯示的生怪倒數；null 表示不顯示。</param>
@@ -113,7 +113,7 @@ public sealed class TrackerView : Control
         Gfx.OutlinedText(g, "經驗效率", _textBold.FontFamily, FontStyle.Bold, 12f, tab,
             Color.White, Color.FromArgb(150, 70, 20), 3f, shadow: false);
 
-        // 每小時經驗：未開始時用灰色
+        // 每 10 分鐘經驗：未開始時用灰色
         var (top, bottom) = _display.Running ? (Color.White, Color.FromArgb(255, 232, 170)) : (Color.FromArgb(235, 228, 215), Color.FromArgb(205, 195, 178));
         Gfx.OutlinedText(g, _display.Headline, _bigFamily, FontStyle.Regular, 24f, new RectangleF(0, 32, w, 38),
             top, Gfx.Ink, 5f, shadow: true, fillBottom: bottom);

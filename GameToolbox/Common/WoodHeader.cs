@@ -23,8 +23,7 @@ public sealed class WoodHeader : Control
     {
         var g = e.Graphics;
         float scale = DeviceDpi / 96f;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        Gfx.HighQuality(g);
 
         var rect = new Rectangle(0, 0, Width, Height);
         using (var wood = new LinearGradientBrush(rect, Color.FromArgb(128, 82, 44), Gfx.WoodDark, 90f))
@@ -39,7 +38,7 @@ public sealed class WoodHeader : Control
         g.ResetTransform();
 
         var sub = new Rectangle(0, (int)(56 * scale), Width, (int)(22 * scale));
-        TextRenderer.DrawText(g, _subtitle, _subFont, sub, Color.FromArgb(255, 232, 190),
+        Gfx.Text(g, _subtitle, _subFont, sub, Color.FromArgb(255, 232, 190),
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 

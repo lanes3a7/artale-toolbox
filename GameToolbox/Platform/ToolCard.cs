@@ -52,8 +52,7 @@ public sealed class ToolCard : Control
     {
         var g = e.Graphics;
         float scale = Width / (float)LogicalSize.Width;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        Gfx.HighQuality(g);
         g.ScaleTransform(scale, scale);
 
         bool active = _tool is not null && (_hover || (Focused && ShowFocusCues));
@@ -89,13 +88,13 @@ public sealed class ToolCard : Control
         }
         _tool.DrawIcon(g, RectangleF.Inflate(badge, -12, -12));
 
-        // 文字（TextRenderer 不吃座標轉換，改換算成實際像素）
+        // 文字（Gfx.Text 和 TextRenderer 一樣不吃縮放，改換算成實際像素）
         g.ResetTransform();
         var nameRect = ToDevice(new RectangleF(card.X + 80, card.Y + 16, card.Width - 90, 28), scale);
         var descRect = ToDevice(new RectangleF(card.X + 80, card.Y + 44, card.Width - 90, card.Height - 52), scale);
-        TextRenderer.DrawText(g, _tool.Name, _nameFont, nameRect, Gfx.Ink,
+        Gfx.Text(g, _tool.Name, _nameFont, nameRect, Gfx.Ink,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-        TextRenderer.DrawText(g, _tool.Description, _descFont, descRect, Gfx.Brown,
+        Gfx.Text(g, _tool.Description, _descFont, descRect, Gfx.Brown,
             TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak);
     }
 
@@ -117,7 +116,7 @@ public sealed class ToolCard : Control
         }
         g.ResetTransform();
         var textRect = ToDevice(new RectangleF(card.X, card.Y + 58, card.Width, 30), scale);
-        TextRenderer.DrawText(g, "更多工具即將推出", _descFont, textRect, Color.FromArgb(160, 130, 90),
+        Gfx.Text(g, "更多工具即將推出", _descFont, textRect, Color.FromArgb(160, 130, 90),
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
     }
 

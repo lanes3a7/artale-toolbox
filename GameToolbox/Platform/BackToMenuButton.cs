@@ -121,7 +121,7 @@ public sealed class BackToMenuButton : Control
         if (_look == BackButtonLook.OnWood)
         {
             var textRect = new Rectangle((int)(26 * s), 0, Width - (int)(30 * s), Height);
-            TextRenderer.DrawText(g, Caption, _font, textRect, glyph, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            Gfx.Text(g, Caption, _font, textRect, glyph, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
         }
     }
 

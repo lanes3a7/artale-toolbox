@@ -47,7 +47,7 @@ public sealed class RespawnKeysPanel : TableLayoutPanel
         Controls.Add(ToolDialog.FieldLabel("連按重置"));
         Controls.Add(_doubleKey);
         Controls.Add(_doubleEnabled);
-        Controls.Add(ToolDialog.FieldLabel("　連按次數"));
+        Controls.Add(ToolDialog.FieldLabel("連按次數"));
         var countRow = ToolDialog.Row(_pressCount, ToolDialog.FieldLabel("下"));
         Controls.Add(countRow);
         SetColumnSpan(countRow, 2);

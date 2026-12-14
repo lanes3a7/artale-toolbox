@@ -67,9 +67,9 @@ public sealed class TimerView : Control
         int statusH = LogicalToDeviceUnits(24);
         var digitRect = new Rectangle(0, 0, Width, Height - statusH);
         var statusRect = new Rectangle(0, Height - statusH, Width, statusH);
-        TextRenderer.DrawText(g, _digits, _minimalDigitFont, digitRect, _state.IsWarning ? Color.Red : Color.Black,
+        Gfx.Text(g, _digits, _minimalDigitFont, digitRect, _state.IsWarning ? Color.Red : Color.Black,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        TextRenderer.DrawText(g, _status, _minimalStatusFont, statusRect, Color.DimGray,
+        Gfx.Text(g, _status, _minimalStatusFont, statusRect, Color.DimGray,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
     }
 
@@ -79,8 +79,7 @@ public sealed class TimerView : Control
     private void PaintAdventure(Graphics g)
     {
         float scale = Width / (float)_theme.Size.Width;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        Gfx.HighQuality(g);
         g.Clear(Gfx.WoodDark);
         g.ScaleTransform(scale, scale);
 
@@ -144,7 +143,7 @@ public sealed class TimerView : Control
         // 狀態文字
         g.ResetTransform();
         var statusRect = new Rectangle(0, (int)(118 * scale), Width, (int)(24 * scale));
-        TextRenderer.DrawText(g, _status, _adventureStatusFont, statusRect, Gfx.Brown,
+        Gfx.Text(g, _status, _adventureStatusFont, statusRect, Gfx.Brown,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
     }
 

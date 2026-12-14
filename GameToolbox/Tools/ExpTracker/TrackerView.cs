@@ -75,8 +75,7 @@ public sealed class TrackerView : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        Gfx.HighQuality(g);
         float scale = Width / (float)_theme.Size.Width;
         if (_theme.Adventure)
             PaintAdventure(g, scale);
@@ -119,22 +118,22 @@ public sealed class TrackerView : Control
             top, Gfx.Ink, 5f, shadow: true, fillBottom: bottom);
 
         g.ResetTransform();
-        TextRenderer.DrawText(g, _display.SubHeadline, _sub, Rectangle.Round(Device(0, 70, w, 18, scale)), Color.FromArgb(200, 110, 20),
+        Gfx.Text(g, _display.SubHeadline, _sub, Rectangle.Round(Device(0, 70, w, 18, scale)), Color.FromArgb(200, 110, 20),
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
         float y = 92;
         foreach (var (label, value) in _display.Rows)
         {
-            TextRenderer.DrawText(g, label, _text, Rectangle.Round(Device(16, y, 80, 17, scale)), Gfx.Brown,
+            Gfx.Text(g, label, _text, Rectangle.Round(Device(16, y, 80, 17, scale)), Gfx.Brown,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-            TextRenderer.DrawText(g, value, _textBold, Rectangle.Round(Device(80, y, w - 96, 17, scale)), Gfx.Ink,
+            Gfx.Text(g, value, _textBold, Rectangle.Round(Device(80, y, w - 96, 17, scale)), Gfx.Ink,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             y += 18;
         }
 
         using (var pen = new Pen(Color.FromArgb(90, Gfx.Gold), 1f * scale))
             g.DrawLine(pen, 14 * scale, (h - 33) * scale, (w - 14) * scale, (h - 33) * scale);
-        TextRenderer.DrawText(g, _display.Status, _text, Rectangle.Round(Device(10, h - 31, w - 20, 22, scale)),
+        Gfx.Text(g, _display.Status, _text, Rectangle.Round(Device(10, h - 31, w - 20, 22, scale)),
             _display.StatusIsError ? Color.FromArgb(190, 70, 0) : Gfx.Brown,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
@@ -147,9 +146,9 @@ public sealed class TrackerView : Control
         using (var pen = new Pen(Color.FromArgb(150, Gfx.Gold), 1.5f * scale))
             g.DrawLine(pen, 10 * scale, top * scale, (w - 10) * scale, top * scale);
 
-        TextRenderer.DrawText(g, "生怪倒數", _textBold, Rectangle.Round(Device(16, top + 5, 120, 16, scale)), Gfx.Brown,
+        Gfx.Text(g, "生怪倒數", _textBold, Rectangle.Round(Device(16, top + 5, 120, 16, scale)), Gfx.Brown,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-        TextRenderer.DrawText(g, r.Caption, _text, Rectangle.Round(Device(16, top + 21, w - 90, 16, scale)),
+        Gfx.Text(g, r.Caption, _text, Rectangle.Round(Device(16, top + 21, w - 90, 16, scale)),
             r.Warning && !r.Idle ? Color.FromArgb(200, 60, 30) : Gfx.Brown,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
@@ -175,21 +174,21 @@ public sealed class TrackerView : Control
     {
         g.Clear(Color.White);
         float w = _theme.Size.Width, h = _theme.Size.Height;
-        TextRenderer.DrawText(g, _display.Headline, _minimalBig, Rectangle.Round(Device(0, 18, w, 36, scale)),
+        Gfx.Text(g, _display.Headline, _minimalBig, Rectangle.Round(Device(0, 18, w, 36, scale)),
             _display.Running ? Color.Black : Color.Gray, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-        TextRenderer.DrawText(g, _display.SubHeadline, _sub, Rectangle.Round(Device(0, 54, w, 18, scale)), Color.DimGray,
+        Gfx.Text(g, _display.SubHeadline, _sub, Rectangle.Round(Device(0, 54, w, 18, scale)), Color.DimGray,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
 
         float y = 76;
         foreach (var (label, value) in _display.Rows)
         {
-            TextRenderer.DrawText(g, label, _text, Rectangle.Round(Device(12, y, 80, 17, scale)), Color.DimGray,
+            Gfx.Text(g, label, _text, Rectangle.Round(Device(12, y, 80, 17, scale)), Color.DimGray,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-            TextRenderer.DrawText(g, value, _textBold, Rectangle.Round(Device(76, y, w - 88, 17, scale)), Color.Black,
+            Gfx.Text(g, value, _textBold, Rectangle.Round(Device(76, y, w - 88, 17, scale)), Color.Black,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             y += 17;
         }
-        TextRenderer.DrawText(g, _display.Status, _text, Rectangle.Round(Device(6, h - 24, w - 12, 22, scale)),
+        Gfx.Text(g, _display.Status, _text, Rectangle.Round(Device(6, h - 24, w - 12, 22, scale)),
             _display.StatusIsError ? Color.FromArgb(200, 60, 0) : Color.DimGray,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
@@ -198,11 +197,11 @@ public sealed class TrackerView : Control
             float top = h;
             using (var pen = new Pen(Color.Gainsboro, 1f * scale))
                 g.DrawLine(pen, 8 * scale, top * scale, (w - 8) * scale, top * scale);
-            TextRenderer.DrawText(g, "生怪倒數", _textBold, Rectangle.Round(Device(12, top + 2, 100, 15, scale)), Color.DimGray,
+            Gfx.Text(g, "生怪倒數", _textBold, Rectangle.Round(Device(12, top + 2, 100, 15, scale)), Color.DimGray,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-            TextRenderer.DrawText(g, r.Caption, _text, Rectangle.Round(Device(12, top + 16, w - 76, 15, scale)), Color.DimGray,
+            Gfx.Text(g, r.Caption, _text, Rectangle.Round(Device(12, top + 16, w - 76, 15, scale)), Color.DimGray,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            TextRenderer.DrawText(g, r.Digits, _minimalRespawn, Rectangle.Round(Device(w - 66, top + 1, 56, 30, scale)),
+            Gfx.Text(g, r.Digits, _minimalRespawn, Rectangle.Round(Device(w - 66, top + 1, 56, 30, scale)),
                 r.Idle ? Color.Gray : r.Warning ? Color.FromArgb(220, 40, 30) : Color.Black,
                 TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
         }

@@ -81,8 +81,7 @@ public sealed class BossView : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        Gfx.HighQuality(g);
         if (_theme.Style == ThemeStyle.Adventure)
             PaintAdventure(g);
         else
@@ -216,7 +215,7 @@ public sealed class BossView : Control
         var state = g.Save();
         g.ResetTransform();
         var r = Rectangle.Round(new RectangleF(logical.X * scale, logical.Y * scale, logical.Width * scale, logical.Height * scale));
-        TextRenderer.DrawText(g, text, font, r, color, flags | TextFormatFlags.NoPadding);
+        Gfx.Text(g, text, font, r, color, flags);
         g.Restore(state);
     }
 

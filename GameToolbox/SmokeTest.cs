@@ -62,6 +62,14 @@ internal static class SmokeTest
         Check("dialog tracker keys", () => ShowAndSnap(new TrackerKeysForm(tracker, respawn), "dlg-tracker-keys"));
         Check("dialog boss", () => ShowAndSnap(new BossSettingsForm(boss), "dlg-boss"));
         Check("dialog source window", () => ShowAndSnap(new SourceWindowForm(tracker, IntPtr.Zero), "dlg-source"));
+        Check("monster db extras", () =>
+        {
+            var all = Tools.AccCalculator.MonsterDb.All;
+            var m = all.First(x => x.Name == "藍菇菇");
+            if (m.Drops is not { Length: > 0 } || m.PhysDef is null || m.Maps is not { Length: > 0 })
+                throw new InvalidOperationException("怪物資料缺少掉落、防禦或地圖");
+            ShowAndSnap(new Tools.AccCalculator.MonsterDropsForm(m), "dlg-monster-drops");
+        });
 
         Check("json round trip", () =>
         {

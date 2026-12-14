@@ -62,6 +62,23 @@ internal static class SmokeTest
         Check("dialog tracker keys", () => ShowAndSnap(new TrackerKeysForm(tracker, respawn), "dlg-tracker-keys"));
         Check("dialog boss", () => ShowAndSnap(new BossSettingsForm(boss), "dlg-boss"));
         Check("dialog source window", () => ShowAndSnap(new SourceWindowForm(tracker, IntPtr.Zero), "dlg-source"));
+        Check("leveling math", () =>
+        {
+            // Artale 實測：表攻 406～701 打鋼之肥肥（物防 350）→ 214～509；打防禦 0 → 不變
+            var t = new Tools.Leveling.Target("鋼之肥肥", 2200, 72, 350);
+            int cut = Tools.Leveling.LevelingMath.Reduction(t, false);
+            long lo = Tools.Leveling.LevelingMath.Hit(406, 1, cut), hi = Tools.Leveling.LevelingMath.Hit(701, 1, cut);
+            if (cut != 192 || lo != 214 || hi != 509 || Tools.Leveling.LevelingMath.Hit(157, 1, cut) != 1)
+                throw new InvalidOperationException($"防禦扣減算錯：扣 {cut}，{lo}～{hi}");
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var stats = new Tools.Leveling.Stats(300, 50, 60, 0.6, 3.4, 0.55, 2.4);
+            var targets = new[] { new Tools.Leveling.Target("沙漠毒蠍", 780, 58, 40), new Tools.Leveling.Target("洛伊德", 4400, 168, 180), new Tools.Leveling.Target("刺棘魚", 17000, 1400, 645) };
+            var s1 = new Tools.Leveling.Skill("二連箭", 0.65, 2, 1);
+            var s2 = new Tools.Leveling.Skill("疾風射擊", 1.6, 1, 4);
+            var c1 = Tools.Leveling.LevelingMath.Thresholds(targets, s1, s2, stats, false, false);
+            var c2 = Tools.Leveling.LevelingMath.Thresholds(targets, s1, s2, stats, false, true);
+            log.Add($"     thresholds {sw.ElapsedMilliseconds} ms: " + string.Join(", ", c1.Select(x => $"{x.Attack}:{x.From}->{x.To}")) + " | " + string.Join(", ", c2.Select(x => $"{x.Attack}:{x.From}->{x.To}")));
+        });
         Check("monster db extras", () =>
         {
             var all = Tools.AccCalculator.MonsterDb.All;

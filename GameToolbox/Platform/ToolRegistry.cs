@@ -2,6 +2,7 @@ using GameToolbox.Tools.AccCalculator;
 using GameToolbox.Tools.BossTimer;
 using GameToolbox.Tools.ExpCalculator;
 using GameToolbox.Tools.ExpTracker;
+using GameToolbox.Tools.Leveling;
 using GameToolbox.Tools.RespawnTimer;
 
 namespace GameToolbox.Platform;
@@ -16,5 +17,6 @@ public static class ToolRegistry
         new AccCalculatorTool(),
         new ExpTrackerTool(),
         new BossTimerTool(),
+        new LevelingTool(),
     };
 }

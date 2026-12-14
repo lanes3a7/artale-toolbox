@@ -68,7 +68,9 @@ internal static class SmokeTest
             var m = all.First(x => x.Name == "藍菇菇");
             if (m.Drops is not { Length: > 0 } || m.PhysDef is null || m.Maps is not { Length: > 0 })
                 throw new InvalidOperationException("怪物資料缺少掉落、防禦或地圖");
-            ShowAndSnap(new Tools.AccCalculator.MonsterDropsForm(m), "dlg-monster-drops");
+            var noImage = all.Where(x => x.Img is not null && Tools.AccCalculator.MonsterDb.ImageOf(x) is null).Select(x => x.Name).ToList();
+            if (noImage.Count > 0)
+                throw new InvalidOperationException("讀不到怪物圖片：" + string.Join("、", noImage.Take(5)));
         });
 
         Check("json round trip", () =>

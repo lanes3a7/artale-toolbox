@@ -5,7 +5,7 @@ namespace GameToolbox.Tools.AccCalculator;
 public sealed record Monster(
     string Name, int Level, int Avoid, long Hp, long Exp, bool[] Weak, bool[] Strong, bool[] Immune,
     int? Mp = null, int? PhysDef = null, int? MagicDef = null,
-    string[]? Drops = null, string[]? UnverifiedDrops = null, string[]? Maps = null)
+    string[]? Drops = null, string[]? UnverifiedDrops = null, string[]? Maps = null, string? Img = null)
 {
     private static readonly string[] ElementNames = { "冰", "雷", "火", "毒", "聖" };
 
@@ -23,6 +23,8 @@ public sealed record Monster(
 /// 該表有的怪物，等級、閃避、HP、經驗值都用它的數值（新加坡、新葉城等地圖 Artale 有調過等級）；
 /// 該表沒填閃避的，以同等級命中需求反推（需求 = 55 × 閃避 ÷ 15）。
 /// MP、物防、魔防、掉落物、出沒地圖取自 a2983456456/artale-drop（玩家整理，UnverifiedDrops 是尚未驗證的掉落）。
+/// 介面目前只用到等級、閃避、HP、經驗值、屬性與圖片；MP、防禦、掉落、地圖先存著備用。
+/// 圖片（Data/img，縮到 128 像素內）取自 boa19950303-artale 的 monster-img，沒有的用 Maple-ACC-calculator 的 images。
 /// 其餘怪物與屬性資料取自 a2983456456/Maple-ACC-calculator（MapleLegends 數值，與 Artale 可能有出入）。
 /// </summary>
 public static class MonsterDb
@@ -30,6 +32,27 @@ public static class MonsterDb
     private static readonly Lazy<IReadOnlyList<Monster>> Data = new(Load);
 
     public static IReadOnlyList<Monster> All => Data.Value;
+
+    private static readonly Dictionary<string, Image?> Images = new();
+
+    /// <summary>怪物圖片（內嵌資源，第一次用到才讀入並快取）；沒有圖片時回傳 null。</summary>
+    public static Image? ImageOf(Monster m)
+    {
+        if (m.Img is not { } key)
+            return null;
+        if (!Images.TryGetValue(key, out var image))
+        {
+            using var stream = typeof(MonsterDb).Assembly.GetManifestResourceStream("GameToolbox.MonsterImg." + key);
+            // Image.FromStream 需要串流在圖片使用期間保持開啟，先複製成獨立的 Bitmap
+            if (stream is not null)
+            {
+                using var loaded = Image.FromStream(stream);
+                image = new Bitmap(loaded);
+            }
+            Images[key] = image;
+        }
+        return image;
+    }
 
     private static IReadOnlyList<Monster> Load()
     {

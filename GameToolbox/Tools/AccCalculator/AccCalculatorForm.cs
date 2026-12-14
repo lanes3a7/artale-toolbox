@@ -19,17 +19,14 @@ public sealed class AccCalculatorForm : Form
     private readonly NumericUpDown _monAvoid = NewNumber(0, 999);
     private readonly Label _hp = NewValue();
     private readonly Label _exp = NewValue();
-    private readonly Label _mp = NewValue();
-    private readonly Label _def = NewValue();
     private readonly Label _weak = NewValue();
     private readonly Label _strong = NewValue();
     private readonly Label _immune = NewValue();
-    private readonly Button _dropsButton = new()
+    private readonly PictureBox _picture = new()
     {
-        Text = "掉落物與出沒地圖",
-        AutoSize = true,
-        Enabled = false,
-        Margin = new Padding(3, 8, 3, 0),
+        Dock = DockStyle.Fill,
+        BackColor = Color.Transparent,
+        Margin = new Padding(6, 4, 0, 4),
     };
 
     // 角色
@@ -86,7 +83,7 @@ public sealed class AccCalculatorForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = PageBack;
         Font = new Font("Microsoft JhengHei UI", 10);
-        ClientSize = new Size(660, 810);
+        ClientSize = new Size(660, 750);
 
         var root = new TableLayoutPanel
         {
@@ -133,13 +130,6 @@ public sealed class AccCalculatorForm : Form
 
         _search.TextChanged += (_, _) => FilterMonsters();
         _monsters.SelectedIndexChanged += (_, _) => OnMonsterSelected();
-        _dropsButton.Click += (_, _) =>
-        {
-            if (_monsters.SelectedItem is not Monster m)
-                return;
-            using var form = new MonsterDropsForm(m);
-            form.ShowDialog(this);
-        };
         foreach (var n in new[] { _monLevel, _monAvoid })
         {
             n.ValueChanged += (_, _) => OnMonsterStatsEdited();
@@ -166,9 +156,11 @@ public sealed class AccCalculatorForm : Form
     private Control BuildMonsterPanel()
     {
         var panel = new CreamPanel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 8, 0), Padding = new Padding(14, 10, 14, 12) };
-        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, BackColor = Color.Transparent };
+        // 第三欄放怪物圖片，與等級到免疫屬性這幾列並排
+        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, BackColor = Color.Transparent };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112));
 
         int row = 0;
         AddSpan(grid, ref row, NewTitle("怪物"));
@@ -180,16 +172,15 @@ public sealed class AccCalculatorForm : Form
         _monsters.Font = new Font("Microsoft JhengHei UI", 9.5f);
         _monsters.Margin = new Padding(3, 4, 3, 8);
 
+        grid.Controls.Add(_picture, 2, row);
+        grid.SetRowSpan(_picture, 7);
         AddRow(grid, ref row, "怪物等級", _monLevel);
         AddRow(grid, ref row, "怪物閃避", _monAvoid);
         AddRow(grid, ref row, "HP", _hp);
         AddRow(grid, ref row, "EXP", _exp);
-        AddRow(grid, ref row, "MP", _mp);
-        AddRow(grid, ref row, "物防／魔防", _def);
         AddRow(grid, ref row, "弱點屬性", _weak);
         AddRow(grid, ref row, "強抗屬性", _strong);
         AddRow(grid, ref row, "免疫屬性", _immune);
-        AddSpan(grid, ref row, _dropsButton);
         grid.RowCount = row;
         SetRowStyle(grid, row - 1, new RowStyle(SizeType.AutoSize));
 
@@ -257,7 +248,7 @@ public sealed class AccCalculatorForm : Form
     private static void AddSpan(TableLayoutPanel grid, ref int row, Control c)
     {
         grid.Controls.Add(c, 0, row);
-        grid.SetColumnSpan(c, 2);
+        grid.SetColumnSpan(c, grid.ColumnCount);
         row++;
     }
 
@@ -356,11 +347,12 @@ public sealed class AccCalculatorForm : Form
         _weak.Text = m is null ? "—" : Monster.Elements(m.Weak);
         _strong.Text = m is null ? "—" : Monster.Elements(m.Strong);
         _immune.Text = m is null ? "—" : Monster.Elements(m.Immune);
-        _mp.Text = m?.Mp is int mp ? mp.ToString("N0") : "—";
-        _def.Text = m is { PhysDef: int pd, MagicDef: int md } ? $"{pd:N0} ／ {md:N0}" : "—";
-        int drops = m?.Drops?.Length ?? 0, maps = m?.Maps?.Length ?? 0;
-        _dropsButton.Enabled = drops + maps > 0;
-        _dropsButton.Text = drops + maps > 0 ? $"掉落物 {drops} 項、出沒地圖 {maps} 處…" : "掉落物與出沒地圖（無資料）";
+        var image = m is null ? null : MonsterDb.ImageOf(m);
+        // 小圖照原尺寸置中（放大會糊），比框大的才等比縮小
+        _picture.SizeMode = image is not null && (image.Width > _picture.Width || image.Height > _picture.Height)
+            ? PictureBoxSizeMode.Zoom
+            : PictureBoxSizeMode.CenterImage;
+        _picture.Image = image;
     }
 
     // ───────────── 計算 ─────────────

@@ -98,7 +98,7 @@ public sealed class AccCalculatorForm : Form
         root.Controls.Add(BuildCharacterPanel(), 1, 1);
         var credit = new Label
         {
-            Text = "公式與怪物資料參考 Maple-ACC-calculator（a2983456456，原作 MrSoupman，MapleLegends 數值），並補上 boa19950303 Artale 命中率表的怪物，實際以遊戲內為準。",
+            Text = "怪物數值以 boa19950303 Artale 命中率表為準，公式與其餘怪物參考 Maple-ACC-calculator（a2983456456，原作 MrSoupman），實際以遊戲內為準。",
             AutoSize = true,
             MaximumSize = new Size(620, 0),
             ForeColor = Muted,

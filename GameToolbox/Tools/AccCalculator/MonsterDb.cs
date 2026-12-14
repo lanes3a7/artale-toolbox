@@ -16,9 +16,10 @@ public sealed record Monster(string Name, int Level, int Avoid, long Hp, long Ex
 }
 
 /// <summary>
-/// 內建怪物資料（679 筆，依等級排序）：644 筆取自 a2983456456/Maple-ACC-calculator 的 Monsters 資料
-/// （原為 MapleLegends 的數值，與 Artale 可能有出入）；另 35 筆是 boa19950303-artale 命中率表有、這裡原本沒有的怪物，
-/// 網站沒填閃避的以同等級命中需求反推（需求 = 55 × 閃避 ÷ 15）。
+/// 內建怪物資料（680 筆，依等級排序），以 boa19950303-artale 命中率表（Artale）為準：
+/// 該表有的怪物，等級、閃避、HP、經驗值都用它的數值（新加坡、新葉城等地圖 Artale 有調過等級）；
+/// 該表沒填閃避的，以同等級命中需求反推（需求 = 55 × 閃避 ÷ 15）。
+/// 該表沒有的怪物與屬性資料，取自 a2983456456/Maple-ACC-calculator（MapleLegends 數值，與 Artale 可能有出入）。
 /// </summary>
 public static class MonsterDb
 {

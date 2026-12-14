@@ -26,6 +26,8 @@ public sealed class TrackerForm : FloatingToolForm
     // 讀不到時 1 秒後馬上重讀（畫面常只是被特效、傷害數字擋一下），連續失敗 3 次才顯示錯誤
     private const int MissesBeforeError = 3;
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(1);
+    // 已經提示讀不到時（畫面被擋住、切到別的畫面），讀不到的那次要大範圍搜尋、比較耗資源，所以間隔至少拉到這麼久
+    private static readonly TimeSpan ErrorDelay = TimeSpan.FromSeconds(5);
     private int _misses;
     private DateTime _nextRead = DateTime.MaxValue;
     private string? _error;
@@ -227,6 +229,8 @@ public sealed class TrackerForm : FloatingToolForm
             _reading = false;
             // 間隔從這次讀完開始算，辨識較慢時也不會一次接一次；已提示錯誤後恢復正常間隔，不會每秒一直重讀
             var delay = retrySoon ? RetryDelay : TimeSpan.FromSeconds(_settings.IntervalSeconds);
+            if (!retrySoon && _error is not null && delay < ErrorDelay)
+                delay = ErrorDelay;
             _nextRead = _session.State == SessionState.Running ? DateTime.Now + delay : DateTime.MaxValue;
             if (!IsDisposed) Render();
         }

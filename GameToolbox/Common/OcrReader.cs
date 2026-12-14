@@ -111,6 +111,38 @@ public static class OcrReader
         return result.Text;
     }
 
+    /// <summary>
+    /// 裁下一塊（32 位元 ARGB）。比 <see cref="Bitmap.Clone(Rectangle, PixelFormat)"/> 快很多：
+    /// Clone 在整張截圖上裁小塊時很慢，這裡只鎖定、複製那一塊的像素。
+    /// </summary>
+    public static Bitmap Crop(Bitmap source, Rectangle region)
+    {
+        var crop = new Bitmap(region.Width, region.Height, PixelFormat.Format32bppArgb);
+        var src = source.LockBits(region, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            var dst = crop.LockBits(new Rectangle(Point.Empty, crop.Size), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                var row = new byte[region.Width * 4];
+                for (int y = 0; y < region.Height; y++)
+                {
+                    System.Runtime.InteropServices.Marshal.Copy(src.Scan0 + y * src.Stride, row, 0, row.Length);
+                    System.Runtime.InteropServices.Marshal.Copy(row, 0, dst.Scan0 + y * dst.Stride, row.Length);
+                }
+            }
+            finally
+            {
+                crop.UnlockBits(dst);
+            }
+        }
+        finally
+        {
+            source.UnlockBits(src);
+        }
+        return crop;
+    }
+
     /// <summary>裁切後轉灰階，並把最暗～最亮拉滿到 0～255，讓淡色或彩色的小字更清楚。</summary>
     /// <param name="invertedBlue">
     /// 改用「255 − 藍色」當亮度：黃色底（藍≈0）變白、白字（藍≈255）變黑。
@@ -118,7 +150,7 @@ public static class OcrReader
     /// </param>
     private static Bitmap ToContrastGray(Bitmap source, Rectangle region, bool invertedBlue = false)
     {
-        var crop = source.Clone(region, PixelFormat.Format32bppArgb);
+        var crop = Crop(source, region);
         var data = crop.LockBits(new Rectangle(Point.Empty, crop.Size), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
         try
         {

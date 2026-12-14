@@ -109,9 +109,9 @@ internal static class HudGlyphReader
     /// <summary>轉亮度並拉開對比：第 20 百分位（底色）→ 0，第 99.5 百分位（白字）→ 1。</summary>
     private static float[,] Normalized(Bitmap source, Rectangle region)
     {
-        using var crop = source.Clone(region, PixelFormat.Format32bppArgb);
-        var data = crop.LockBits(new Rectangle(Point.Empty, crop.Size), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-        int w = crop.Width, h = crop.Height;
+        // 直接鎖定那一塊讀像素；不要用 Bitmap.Clone(區域)，它在整張截圖上很慢（比讀那一塊本身慢好幾倍）
+        var data = source.LockBits(region, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        int w = region.Width, h = region.Height;
         var lum = new float[h, w];
         var all = new float[w * h];
         try
@@ -129,7 +129,7 @@ internal static class HudGlyphReader
         }
         finally
         {
-            crop.UnlockBits(data);
+            source.UnlockBits(data);
         }
 
         Array.Sort(all);

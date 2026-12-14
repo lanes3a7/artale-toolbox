@@ -63,7 +63,7 @@ public sealed class ExpSnapshotReader
             crop.Intersect(new Rectangle(Point.Empty, shot.Size));
             if (crop.Width > 20 && crop.Height > 10)
             {
-                using var part = shot.Clone(crop, shot.PixelFormat);
+                using var part = OcrReader.Crop(shot, crop);
                 var r = await StatScanner.ScanAsync(part, Fields, ExpTable.ToNext);
                 if (r.Level is int lv && r.Exp is long exp)
                     return new ReadOutcome(new ExpReading(time, lv, exp), null);

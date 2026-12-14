@@ -54,12 +54,15 @@ public static class PcHudReader
 
     private static float? _lastScale;
     private static int _lastShift;
+    // 上次讀成功時找到的狀態條與截圖大小：截圖大小沒變就直接用，省下每次找狀態條的時間
+    private static (Size Shot, HudBars Bars)? _lastBars;
 
     /// <summary>忘記上次成功的倍率與位移（換了來源視窗時）。</summary>
     public static void ForgetPosition()
     {
         _lastScale = null;
         _lastShift = 0;
+        _lastBars = null;
     }
 
     /// <param name="previous">上一次讀到的值；有的話先假設等級沒變或只升了一兩級，百分比讀不全時也能判斷。</param>
@@ -69,8 +72,14 @@ public static class PcHudReader
             return null;
 
         var frame = new Frame(previous);
-        if (HudLocator.Find(shot) is { } bars && await ReadAtBarsAsync(shot, bars, frame) is { } found)
+        HudBars? cached = _lastBars is { } lb && lb.Shot == shot.Size ? lb.Bars : null;
+        if (cached is { } c && await ReadAtBarsAsync(shot, c, frame) is { } quick)
+            return quick;
+        if (HudLocator.Find(shot) is { } bars && bars != cached && await ReadAtBarsAsync(shot, bars, frame) is { } found)
+        {
+            _lastBars = (shot.Size, bars);
             return found;
+        }
 
         float byHeight = shot.Height / RefWindowHeight, byWidth = shot.Width / RefWindowWidth;
         var likely = new List<float>();

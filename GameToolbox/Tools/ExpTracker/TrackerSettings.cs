@@ -22,7 +22,7 @@ public sealed class TrackerSettings : IFloatingSettings
     /// <summary>在浮窗下方一起顯示生怪倒數（按鍵、秒數沿用生怪倒數工具的設定）。</summary>
     public bool ShowRespawn { get; set; }
 
-    public static readonly int[] Intervals = { 5, 10, 15, 30, 60 };
+    public static readonly int[] Intervals = { 1, 2, 3, 5, 10, 15, 30, 60 };
 
     private static readonly string FilePath = JsonFile.AppDataPath("GameToolbox", "exp-tracker.json");
 

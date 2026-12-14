@@ -9,12 +9,46 @@ using GameToolbox.Tools.ExpTracker;
 // 經驗值條讀取的測試圖庫。
 // 每張來源截圖（images/，正確答案在 cases.json）產生多種變形，逐一用 PcHudReader 讀，統計：
 //   正確、讀不到（安全失敗）、讀錯（最嚴重，必須是 0）。
-// 用法：dotnet run -c Release [--quick] [--out 結果.txt]
+// 用法：dotnet run -c Release [--quick] [--diag] [--out 結果.txt]；--perf 量連續讀取的時間與 CPU
 
 string root = AppContext.BaseDirectory;
 while (!File.Exists(Path.Combine(root, "cases.json"))) root = Path.GetDirectoryName(root)!;
 var cases = JsonSerializer.Deserialize<List<Case>>(File.ReadAllText(Path.Combine(root, "cases.json")))!;
 bool quick = args.Contains("--quick");
+
+// --perf：連續讀同一張原圖（位置已記住、帶上一次讀值，跟經驗效率連續擷取一樣），量每次讀取的時間與 CPU
+if (args.Contains("--perf"))
+{
+    var proc = Process.GetCurrentProcess();
+    foreach (var c in cases)
+    {
+        using var img = new Bitmap(Path.Combine(root, "images", c.File));
+        PcHudReader.ForgetPosition();
+        var prev = await PcHudReader.ReadAsync(img, null); // 第一次：要找位置
+        const int n = 30;
+        var cpu0 = proc.TotalProcessorTime;
+        var sw = Stopwatch.StartNew();
+        for (int i = 0; i < n; i++)
+            prev = await PcHudReader.ReadAsync(img, prev) ?? prev;
+        sw.Stop();
+        proc.Refresh();
+        var cpu = proc.TotalProcessorTime - cpu0;
+        var sw2 = Stopwatch.StartNew();
+        for (int i = 0; i < n; i++) HudLocator.Find(img);
+        Console.WriteLine($"  找狀態條 {sw2.Elapsed.TotalMilliseconds / n:0.0} ms");
+        if (HudLocator.Find(img) is { } bb)
+        {
+            var box = Rectangle.Round(new RectangleF(bb.ExpLeft + 23 * bb.ScaleX, bb.ExpTop - 29 * bb.ScaleY, 260 * bb.ScaleX, 31 * bb.ScaleY));
+            var sw3 = Stopwatch.StartNew(); List<HudGlyphReader.Token> tk = new();
+            for (int i = 0; i < n; i++) tk = HudGlyphReader.ReadTokens(img, box, 0.5f, (int)Math.Round(23 * bb.ScaleX), Math.Max(1, (int)Math.Round(1.5 * bb.ScaleX)));
+            var t1 = sw3.Elapsed.TotalMilliseconds / n; sw3.Restart();
+            for (int i = 0; i < n; i++) PcHudReader.Decode(tk, null);
+            Console.WriteLine($"  範本比對 {t1:0.0} ms  候選組合 {sw3.Elapsed.TotalMilliseconds / n:0.0} ms  「{string.Concat(tk.Select(t => t.Best))}」");
+        }
+        Console.WriteLine($"{c.File,-22} 每次 {sw.Elapsed.TotalMilliseconds / n,6:0.0} ms  CPU {cpu.TotalMilliseconds / n,6:0.0} ms  讀值 {prev}");
+    }
+    return 0;
+}
 bool diag = args.Contains("--diag"); // 失敗時印出找到的狀態條與讀到的字
 string? outFile = args.SkipWhile(a => a != "--out").Skip(1).FirstOrDefault();
 

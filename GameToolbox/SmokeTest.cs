@@ -51,6 +51,21 @@ internal static class SmokeTest
         }
 
         Check("launcher", () => ShowAndSnap(new LauncherForm(), "launcher"));
+        Check("update parse", () =>
+        {
+            const string json = """
+                {"tag_name":"v4.1","html_url":"https://example.invalid/r","draft":false,"prerelease":false,
+                 "body":"- **修正**：某個問題\n- 新增：某功能",
+                 "assets":[{"name":"notes.txt","size":1,"browser_download_url":"x"},
+                           {"name":"GameToolbox.exe","size":123,"digest":"sha256:ABCD","browser_download_url":"https://example.invalid/GameToolbox.exe"}]}
+                """;
+            var info = Updater.Parse(json, new Version(4, 0)) ?? throw new InvalidOperationException("沒有偵測到新版");
+            if (info.Version != new Version(4, 1) || info.Size != 123 || info.Sha256 != "abcd" || info.Notes.Contains("**"))
+                throw new InvalidOperationException($"解析錯誤：{info}");
+            if (Updater.Parse(json, new Version(4, 1)) is not null || Updater.Parse(json, new Version(5, 0)) is not null)
+                throw new InvalidOperationException("同版或較新版不應提示更新");
+            ShowAndSnap(new UpdateForm(info), "dlg-update");
+        });
         foreach (var tool in ToolRegistry.All)
             Check($"tool {tool.Name}", () => ShowAndSnap(tool.CreateWindow(), "tool-" + tool.GetType().Name));
 

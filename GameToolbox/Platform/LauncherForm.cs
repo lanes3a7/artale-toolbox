@@ -54,6 +54,24 @@ public sealed class LauncherForm : Form
         ResumeLayout(true);
     }
 
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+#if !SMOKE_TEST
+        _ = CheckForUpdateAsync();
+#endif
+    }
+
+    /// <summary>啟動時在背景查新版；有新版才跳出詢問，查不到（沒網路等）就安靜略過。</summary>
+    private async Task CheckForUpdateAsync()
+    {
+        var info = await Updater.CheckAsync(CancellationToken.None);
+        if (info is null || IsDisposed || !Visible)
+            return;
+        using var form = new UpdateForm(info);
+        form.ShowDialog(this);
+    }
+
     private void OpenTool(ITool tool)
     {
         if (_openWindows.TryGetValue(tool, out var existing) && !existing.IsDisposed)

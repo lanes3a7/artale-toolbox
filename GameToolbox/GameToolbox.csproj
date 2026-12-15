@@ -14,6 +14,8 @@
     <Product>遊戲小工具箱</Product>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>app.ico</ApplicationIcon>
+    <!-- 自動更新的來源：GitHub repo（owner/name），程式啟動時查它的最新 Release。空的就不檢查。 -->
+    <UpdateRepo></UpdateRepo>
   </PropertyGroup>
   <!--
     發佈檔縮小（只影響 dotnet publish）：
@@ -34,6 +36,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="HudBench" />
+    <AssemblyMetadata Include="UpdateRepo" Value="$(UpdateRepo)" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Tools/AccCalculator/Data/monsters.json" LogicalName="GameToolbox.Monsters.json" />

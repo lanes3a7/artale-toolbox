@@ -1,4 +1,5 @@
 using ArtaleToolbox.Common;
+using ArtaleToolbox.Common.GameScan;
 using ArtaleToolbox.Platform;
 
 namespace ArtaleToolbox.Tools.StatRatio;
@@ -22,7 +23,11 @@ public sealed class StatRatioForm : Form
     private readonly NumericUpDown _max = NewNumber(0, 999999);
     private readonly NumericUpDown _main = NewNumber(0, 99999);
     private readonly NumericUpDown _secondary = NewNumber(0, 99999);
-    private readonly NumericUpDown _shownAttack = NewNumber(0, 9999);
+
+    // 從遊戲畫面辨識表攻與主、副屬性
+    private readonly GameScanBar _scanBar = new(
+        "在遊戲中打開角色資料視窗並展開「詳細說明」（看得到表攻與力量、敏捷、智力、幸運），選好武器後按「擷取並辨識」。", 760)
+    { Dock = DockStyle.Fill };
     private readonly Label _mainLabel = NewLabel("主屬性"), _secondaryLabel = NewLabel("副屬性");
     private readonly Label _derived = NewHint("");
     private readonly Label _status = NewHint("");
@@ -50,14 +55,19 @@ public sealed class StatRatioForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = PageBack;
         Font = new Font("Microsoft JhengHei UI", 10);
-        ClientSize = new Size(880, 640);
+        ClientSize = new Size(880, 720);
 
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Padding = new Padding(16, 12, 16, 12), BackColor = PageBack };
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, Padding = new Padding(16, 12, 16, 12), BackColor = PageBack };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 350));
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.Controls.Add(BuildInputPanel(), 0, 0);
-        root.Controls.Add(BuildResultPanel(), 1, 0);
+        root.Controls.Add(_scanBar, 0, 0);
+        root.SetColumnSpan(_scanBar, 2);
+        root.Controls.Add(BuildInputPanel(), 0, 1);
+        root.Controls.Add(BuildResultPanel(), 1, 1);
+        _scanBar.Fields = () => new[] { StatField.Damage, StatField.Str, StatField.Dex, StatField.Luk };
+        _scanBar.Apply = ApplyScan;
         Controls.Add(root);
 
         var header = new WoodHeader("屬攻比計算機", "加 1 點攻擊力，等於加幾點主屬性") { Dock = DockStyle.Top, Height = 88 };
@@ -73,7 +83,7 @@ public sealed class StatRatioForm : Form
         LoadInputs();
 
         _weapon.SelectedIndexChanged += (_, _) => Recalculate();
-        foreach (var n in new[] { _min, _max, _main, _secondary, _shownAttack }.Concat(_a.Numbers).Concat(_b.Numbers))
+        foreach (var n in new[] { _min, _max, _main, _secondary }.Concat(_a.Numbers).Concat(_b.Numbers))
         {
             n.ValueChanged += (_, _) => Recalculate();
             n.TextChanged += (_, _) => Recalculate();
@@ -106,10 +116,6 @@ public sealed class StatRatioForm : Form
         Span(NewHint("主、副屬性填加上裝備後的總和（例如 300 (+45) 填 345）。攻擊力與熟練度會從這些數字反推，不用填。"));
         Span(_status);
         Span(_derived);
-
-        Span(NewTitle("選填", top: 10));
-        Pair(NewLabel("畫面上的攻擊"), _shownAttack);
-        Span(NewHint("填了會和反推的實際攻擊力比較；不填（0）就不比較。"));
 
         grid.RowCount = row + 1;
         while (grid.RowStyles.Count <= row)
@@ -182,12 +188,8 @@ public sealed class StatRatioForm : Form
             ClearResults();
             return;
         }
-        double shown = Read(_shownAttack);
-        string compare = shown <= 0 ? ""
-            : Math.Abs(attack - shown) < 0.5 ? "，和畫面上的攻擊一樣"
-            : $"，比畫面上的攻擊{(attack > shown ? "多" : "少")} {Math.Abs(attack - shown):0.#}（畫面上的攻擊不一定包含淬鍊等所有來源）";
         _derived.ForeColor = Gfx.Ink;
-        _derived.Text = $"反推實際攻擊力：{attack:0.#}{compare}\n反推熟練度：{mastery * 100:0}%";
+        _derived.Text = $"反推實際攻擊力：{attack:0.#}（畫面上的攻擊不一定包含淬鍊等所有來源）\n反推熟練度：{mastery * 100:0}%";
 
         _ratioTitle.Text = $"{w.Name}，攻擊力 {attack:0}";
         _ratio.Text = $"1 攻擊力 ≈ {build.RatioByMax:0.00} {w.MainStat}";
@@ -207,6 +209,53 @@ public sealed class StatRatioForm : Form
             ? "兩種變化的效果差不多。"
             : $"{(gainA > gainB ? "A" : "B")} 比較好：平均傷害多提高 {Math.Abs(gainA - gainB):0.0}（約 {Math.Abs(gainA - gainB) / build.Average * 100:0.0}%）。";
         SaveInputs();
+    }
+
+    // ───────────── 從遊戲畫面辨識 ─────────────
+
+    /// <summary>依目前武器把辨識到的數值填進表攻與主、副屬性（拳套、短劍的副屬性是力量＋敏捷）。</summary>
+    private ScanMessage ApplyScan(ScanResult r)
+    {
+        var w = SelectedWeapon;
+        var found = new List<string>();
+        var missing = new List<string>();
+        int? Stat(string name) => name switch
+        {
+            "力量" => r.Str,
+            "敏捷" => r.Dex,
+            "幸運" => r.Luk,
+            "力量＋敏捷" => r.Str + r.Dex,
+            _ => null,
+        };
+        void Fill(string label, int? value, NumericUpDown target)
+        {
+            if (value is int v)
+            {
+                target.Value = Math.Clamp(v, (int)target.Minimum, (int)target.Maximum);
+                found.Add($"{label} {v}");
+            }
+            else
+            {
+                missing.Add(label);
+            }
+        }
+
+        _loading = true; // 全部填完再重算一次
+        if (r.Damage is var (min, max))
+        {
+            _max.Value = Math.Clamp(max, (int)_max.Minimum, (int)_max.Maximum);
+            _min.Value = Math.Clamp(min, (int)_min.Minimum, (int)_min.Maximum);
+            found.Add($"表攻 {min} ~ {max}");
+        }
+        else
+        {
+            missing.Add("表攻");
+        }
+        Fill(w.MainStat, Stat(w.MainStat), _main);
+        Fill(w.SecondaryStat, Stat(w.SecondaryStat), _secondary);
+        _loading = false;
+        Recalculate();
+        return GameScanBar.Summarize(found, missing, "（要展開「詳細說明」，並確認武器種類選對）");
     }
 
     private void ClearResults()
@@ -230,7 +279,6 @@ public sealed class StatRatioForm : Form
         _max.Value = Clamp(_max, _inputs.MaxDamage);
         _main.Value = Clamp(_main, _inputs.Main);
         _secondary.Value = Clamp(_secondary, _inputs.Secondary);
-        _shownAttack.Value = Clamp(_shownAttack, _inputs.DisplayedAttack);
         _a.Load(_inputs.OptionA);
         _b.Load(_inputs.OptionB);
         _loading = false;
@@ -243,7 +291,6 @@ public sealed class StatRatioForm : Form
         _inputs.MaxDamage = (int)Read(_max);
         _inputs.Main = (int)Read(_main);
         _inputs.Secondary = (int)Read(_secondary);
-        _inputs.DisplayedAttack = (int)Read(_shownAttack);
         _inputs.OptionA = _a.ToInput();
         _inputs.OptionB = _b.ToInput();
     }

@@ -3,7 +3,7 @@ using ArtaleToolbox.Common;
 namespace ArtaleToolbox.Tools.BossTimer;
 
 /// <summary>
-/// BOSS 技能計時設定：方案、五個倒數器（啟用、名稱、冷卻時間、自動循環、重置鍵）、剩幾秒轉紅。
+/// BOSS 技能計時設定：方案、五個倒數器（啟用、名稱、冷卻時間、自動循環、語音、重置鍵）、剩幾秒轉紅。
 /// <para>
 /// 方案包含倒數器的啟用狀態、名稱、時間、自動循環與轉紅秒數；重置鍵不隨方案變，固定對應第 1～5 個倒數器。
 /// 方案列見 <see cref="PresetPicker{T}"/>：按「確定」套用選到的方案並把欄位存回這個方案，按「取消」全部不算。
@@ -18,27 +18,27 @@ public sealed class BossSettingsForm : ToolDialog
         public readonly NumericUpDown Minutes = new() { Minimum = 0, Maximum = 1439, Width = 60, TextAlign = HorizontalAlignment.Right, Anchor = AnchorStyles.Left };
         public readonly NumericUpDown Seconds = new() { Minimum = 0, Maximum = 59, Width = 50, TextAlign = HorizontalAlignment.Right, Anchor = AnchorStyles.Left };
         public readonly CheckBox Loop = new() { AutoSize = true, Anchor = AnchorStyles.None, Margin = new Padding(6, 6, 6, 3) };
+        public readonly CheckBox Voice = new() { AutoSize = true, Anchor = AnchorStyles.None, Margin = new Padding(6, 6, 6, 3) };
         public readonly KeyCaptureButton Key = new() { Width = 120, Height = 28 };
 
         public int TotalSeconds => (int)Minutes.Value * 60 + (int)Seconds.Value;
 
         public void SyncEnabled() =>
-            Name.Enabled = Minutes.Enabled = Seconds.Enabled = Loop.Enabled = Key.Enabled = Enabled.Checked;
+            Name.Enabled = Minutes.Enabled = Seconds.Enabled = Loop.Enabled = Voice.Enabled = Key.Enabled = Enabled.Checked;
     }
 
     private readonly BossSettings _settings;
     private readonly PresetPicker<BossPreset> _presets;
     private readonly SlotRow[] _rows = Enumerable.Range(0, BossSettings.MaxSlots).Select(_ => new SlotRow()).ToArray();
     private readonly NumericUpDown _warn = new() { Minimum = 0, Maximum = 3600, Width = 70, TextAlign = HorizontalAlignment.Right, Anchor = AnchorStyles.Left };
-    private readonly CheckBox _voice = new() { Text = "語音提醒：轉紅時唸出「X秒後＋名稱」（例如「30秒後技能 1」）", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
 
     public BossSettingsForm(BossSettings settings) : base("BOSS 技能計時設定")
     {
         _settings = settings;
 
-        // 倒數器表格：啟用｜名稱｜冷卻時間（分、秒）｜自動循環｜重置鍵
-        var grid = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 8 };
-        foreach (var h in new[] { "啟用", "名稱", "冷卻時間", "", "", "", "自動循環", "重置鍵" })
+        // 倒數器表格：啟用｜名稱｜冷卻時間（分、秒）｜自動循環｜語音｜重置鍵
+        var grid = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 9 };
+        foreach (var h in new[] { "啟用", "名稱", "冷卻時間", "", "", "", "自動循環", "語音", "重置鍵" })
             grid.Controls.Add(new Label { Text = h, AutoSize = true, Anchor = AnchorStyles.Left, ForeColor = Color.DimGray, Margin = new Padding(3, 0, 3, 2) });
         for (int i = 0; i < _rows.Length; i++)
         {
@@ -52,24 +52,24 @@ public sealed class BossSettingsForm : ToolDialog
             grid.Controls.Add(row.Seconds);
             grid.Controls.Add(new Label { Text = "秒", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 8, 10, 3) });
             grid.Controls.Add(row.Loop);
+            grid.Controls.Add(row.Voice);
             grid.Controls.Add(row.Key);
         }
 
         var warnRow = Row(FieldLabel("剩幾秒轉紅"), _warn, FieldLabel("秒"));
         warnRow.Margin = new Padding(0, 6, 0, 0);
-        _voice.Checked = settings.Voice;
 
         // 欄位先顯示目前使用中的值，方案列再選中目前的方案
         ShowValues(new BossPreset { Name = settings.ActivePreset ?? "", Slots = settings.Slots, WarnSeconds = settings.WarnSeconds });
         _presets = new PresetPicker<BossPreset>(settings.Presets, settings.ActivePreset,
             name => new BossPreset { Name = name }, StoreValues, ShowValues, () => ValidateRows(checkKeys: false));
 
-        SetContent(_presets, grid, warnRow, _voice, HintLabel(
+        SetContent(_presets, grid, warnRow, HintLabel(
             "每個倒數器對應 BOSS 的一個技能，勾選要用的（最多五個），浮窗會依啟用的數量調整高度。\n" +
             "看到 BOSS 放技能時按重置鍵，從冷卻時間重新倒數；勾「自動循環」的倒數器時間到會自動重來，\n" +
             "適合固定間隔施放的技能。" + KeyCaptureButton.Hint + "\n" +
-            "方案會記住倒數器的啟用、名稱、時間、自動循環與轉紅秒數；重置鍵與語音提醒固定，不隨方案改變。\n" +
-            "語音使用 Windows 內建的中文語音；轉紅秒數設 0 時不會唸。"));
+            "勾「語音」的倒數器轉紅時會唸出「X秒後＋名稱」（例如「30秒後技能 1」），使用 Windows 內建的中文語音；轉紅秒數設 0 時不會唸。\n" +
+            "方案會記住倒數器的啟用、名稱、時間、自動循環、語音與轉紅秒數；重置鍵固定，不隨方案改變。"));
     }
 
     private void ShowValues(BossPreset p)
@@ -80,6 +80,7 @@ public sealed class BossSettingsForm : ToolDialog
             var row = _rows[i];
             row.Enabled.Checked = slot.Enabled;
             row.Loop.Checked = slot.Loop;
+            row.Voice.Checked = slot.Voice;
             row.Name.Text = slot.Name;
             int sec = Math.Clamp(slot.Seconds, 1, BossSettings.MaxSeconds);
             row.Minutes.Value = sec / 60;
@@ -95,6 +96,7 @@ public sealed class BossSettingsForm : ToolDialog
         {
             Enabled = row.Enabled.Checked,
             Loop = row.Loop.Checked,
+            Voice = row.Voice.Checked,
             Name = row.Name.Text.Trim() is { Length: > 0 } name ? name : $"技能 {i + 1}",
             Seconds = Math.Max(1, row.TotalSeconds),
         }).ToList();
@@ -119,7 +121,6 @@ public sealed class BossSettingsForm : ToolDialog
             return false;
         _settings.Presets = _presets.Presets;
         _settings.Keys = _rows.Select(r => r.Key.Key).ToList();
-        _settings.Voice = _voice.Checked;
         _settings.ApplyPreset(selected); // 套用並存檔
         return true;
     }

@@ -64,6 +64,33 @@ internal static class SmokeTest
             if (missing.Count > 0)
                 throw new InvalidOperationException("常見練等怪不在怪物資料裡：" + string.Join(",", missing));
         });
+        Check("damage range parse", () =>
+        {
+            foreach (var (text, min, max) in new[] { ("攻擊力 2290 ~ 3802", 2290, 3802), ("2290～3802", 2290, 3802), ("攻擊 360-642", 360, 642), ("1 一 5", 1, 5) })
+                if (Common.GameScan.StatScanner.ParseDamage(text) != (min, max))
+                    throw new InvalidOperationException($"表攻讀錯：「{text}」→ {Common.GameScan.StatScanner.ParseDamage(text)}");
+            if (Common.GameScan.StatScanner.ParseDamage("3802 ~ 2290") is not null || Common.GameScan.StatScanner.ParseDamage("4247/4247") is not null)
+                throw new InvalidOperationException("不是表攻的文字被當成表攻");
+        });
+        Check("damage range scan (synthetic)", () =>
+        {
+            // 自己畫一個類似角色資料視窗的畫面，實際跑一次 OCR，確認表攻與四個能力值都讀得到（版面與遊戲不同，只驗證辨識流程）
+            using var shot = new Bitmap(1280, 720);
+            using (var g = Graphics.FromImage(shot))
+            using (var font = new Font("Microsoft JhengHei UI", 11))
+            {
+                g.Clear(Color.FromArgb(245, 240, 225));
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                string[] rows = { "攻擊力    2290 ~ 3802", "力量    105(4+101)", "敏捷    700(450+250)", "智力    4(4+0)", "幸運    4(4+0)" };
+                for (int i = 0; i < rows.Length; i++)
+                    g.DrawString(rows[i], font, Brushes.Black, 200, 200 + i * 26);
+            }
+            var r = Common.GameScan.StatScanner.ScanAsync(shot, new[] { Common.GameScan.StatField.Damage, Common.GameScan.StatField.Str, Common.GameScan.StatField.Dex, Common.GameScan.StatField.Luk })
+                .GetAwaiter().GetResult();
+            log.Add($"     synthetic scan: damage={r.Damage} str={r.Str} dex={r.Dex} int={r.Int} luk={r.Luk}");
+            if (r.Damage != (2290, 3802) || r.Str != 105 || r.Dex != 700 || r.Luk != 4)
+                throw new InvalidOperationException("合成畫面辨識結果不對");
+        });
         Check("stat ratio math", () =>
         {
             var bow = Tools.StatRatio.Weapon.All.First(w => w.Name == "弓");

@@ -131,7 +131,7 @@ public sealed class BossForm : FloatingToolForm
             counting = true;
             var state = remaining <= _settings.WarnSeconds ? BossRowState.Warning : BossRowState.Running;
             if (state == BossRowState.Warning)
-                Announce(i, start, cycle, slot.Name, remaining);
+                Announce(i, start, cycle, slot, remaining);
             rows.Add(new BossRow(slot.Name, hint, Format(Math.Ceiling(remaining)), remaining / slot.Seconds, state));
         }
         _view.Display(rows);
@@ -140,13 +140,13 @@ public sealed class BossForm : FloatingToolForm
     }
 
     /// <summary>轉紅時唸「X秒後名稱」，每一輪倒數只唸一次（重置或循環到下一輪才會再唸）。</summary>
-    private void Announce(int index, long start, long cycle, string name, double remaining)
+    private void Announce(int index, long start, long cycle, BossSlot slot, double remaining)
     {
         if (_announced[index] == (start, cycle))
             return;
         _announced[index] = (start, cycle);
-        if (_settings.Voice)
-            VoiceAnnouncer.Speak($"{Math.Ceiling(remaining):0}秒後{name}");
+        if (slot.Voice)
+            VoiceAnnouncer.Speak($"{Math.Ceiling(remaining):0}秒後{slot.Name}");
     }
 
     /// <summary>秒數顯示成 m:ss，超過一小時顯示 h:mm:ss。</summary>

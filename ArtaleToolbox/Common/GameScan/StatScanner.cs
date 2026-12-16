@@ -6,6 +6,11 @@ namespace ArtaleToolbox.Common.GameScan;
 public sealed record ScanResult(int? Level, int? Accuracy, int? Int, int? Luk, long? Exp = null, long? ExpNeeded = null)
 {
     public RectangleF? HudBounds { get; init; }
+    public int? Str { get; init; }
+    public int? Dex { get; init; }
+
+    /// <summary>角色資料視窗上的表攻「最小 ~ 最大」。</summary>
+    public (int Min, int Max)? Damage { get; init; }
 }
 
 /// <summary>
@@ -47,7 +52,9 @@ public static class StatScanner
     public static async Task<ScanResult> ScanAsync(Bitmap shot, IReadOnlyCollection<StatField>? fields = null, Func<int, long>? expToNext = null)
     {
         fields ??= new[] { StatField.Level, StatField.Accuracy, StatField.Int, StatField.Luk, StatField.Exp };
-        int? level = null, acc = null, intValue = null, lukValue = null;
+        int? level = null, acc = null, intValue = null, lukValue = null, strValue = null, dexValue = null;
+        (int Min, int Max)? damage = null;
+        var damageVotes = new Dictionary<(int, int), int>();
         (long Current, long Needed)? exp = null;
         var expVotes = new Dictionary<(long, long), int>();
         // 投票紀錄跨倍率累積：同一個數字在不同倍率的整張圖或不同切法讀到兩次就採用
@@ -64,8 +71,13 @@ public static class StatScanner
                 level = await ReadRightOfLabelAsync(shot, lines, new[] { "等級", "等" }, v => v is >= 1 and <= 250, levelVotes);
             if (Need(StatField.Accuracy, acc))
                 acc = await ReadRightOfLabelAsync(shot, lines, new[] { "命中率", "命中" }, v => v is >= 0 and <= 9999, accVotes);
-            if (Need(StatField.Int, intValue) || Need(StatField.Luk, lukValue))
-                (intValue, lukValue) = await ReadIntLukAsync(shot, lines);
+            if (Need(StatField.Int, intValue) || Need(StatField.Luk, lukValue) || Need(StatField.Str, strValue) || Need(StatField.Dex, dexValue))
+            {
+                var stats = await ReadStatsAsync(shot, lines);
+                (strValue, dexValue, intValue, lukValue) = (strValue ?? stats.Str, dexValue ?? stats.Dex, intValue ?? stats.Int, lukValue ?? stats.Luk);
+            }
+            if (Need(StatField.Damage, damage))
+                damage = await ReadDamageAsync(shot, lines, damageVotes);
             if (Need(StatField.Exp, exp))
                 exp = await ReadExpAsync(shot, lines, expVotes);
 
@@ -84,10 +96,17 @@ public static class StatScanner
             }
 
             if (!Need(StatField.Level, level) && !Need(StatField.Accuracy, acc) &&
-                !Need(StatField.Int, intValue) && !Need(StatField.Luk, lukValue) && !Need(StatField.Exp, exp))
+                !Need(StatField.Int, intValue) && !Need(StatField.Luk, lukValue) && !Need(StatField.Exp, exp) &&
+                !Need(StatField.Str, strValue) && !Need(StatField.Dex, dexValue) && !Need(StatField.Damage, damage))
                 break;
         }
-        return new ScanResult(level, acc, intValue, lukValue, exp?.Current, exp?.Needed) { HudBounds = hudBounds };
+        return new ScanResult(level, acc, intValue, lukValue, exp?.Current, exp?.Needed)
+        {
+            HudBounds = hudBounds,
+            Str = strValue,
+            Dex = dexValue,
+            Damage = damage,
+        };
     }
 
     // ───────────── 標籤右邊的數值（等級、命中率） ─────────────
@@ -142,6 +161,48 @@ public static class StatScanner
             foreach (var cell in cells)
             {
                 if (Vote(OcrReader.ParseStat(await OcrReader.ReadAsync(shot, cell, variant))) is int v)
+                    return v;
+            }
+        }
+        return null;
+    }
+
+    // ───────────── 表攻 ─────────────
+
+    /// <summary>「2290 ~ 3802」：表攻最小 ~ 最大（波浪號可能被讀成 ～、〜、- 或「一」）。</summary>
+    internal static readonly Regex DamagePattern = new(@"(\d{1,6})[~～〜\-一]{1,2}(\d{1,6})", RegexOptions.Compiled);
+
+    /// <summary>從一行文字取出表攻；最小要大於 0、不超過最大，否則當作讀錯。</summary>
+    internal static (int Min, int Max)? ParseDamage(string text)
+    {
+        var m = DamagePattern.Match(OcrReader.Normalize(text));
+        if (!m.Success || !int.TryParse(m.Groups[1].Value, out int min) || !int.TryParse(m.Groups[2].Value, out int max))
+            return null;
+        return min > 0 && min <= max ? (min, max) : null;
+    }
+
+    /// <summary>
+    /// 找「數字 ~ 數字」格式的行當作表攻，不靠標籤（標籤名稱與字小時讀不讀得到都不影響）。
+    /// 沒辦法驗算，所以整張圖讀到的算一票，再放大那一行用不同影像處理重新辨識，兩次讀到相同的才採用。
+    /// </summary>
+    private static async Task<(int, int)?> ReadDamageAsync(Bitmap shot, IReadOnlyList<OcrLine> lines, Dictionary<(int, int), int> votes)
+    {
+        (int, int)? Vote((int, int)? v)
+        {
+            if (v is not { } key) return null;
+            votes[key] = votes.GetValueOrDefault(key) + 1;
+            return votes[key] >= 2 ? key : null;
+        }
+
+        foreach (var line in lines.Where(l => DamagePattern.IsMatch(OcrReader.Normalize(l.Text))))
+        {
+            if (Vote(ParseDamage(line.Text)) is { } fromPage)
+                return fromPage;
+            var b = line.Bounds;
+            var cell = Rectangle.Round(new RectangleF(b.X - b.Height * 0.5f, b.Y - b.Height * 0.4f, b.Width + b.Height * 2f, b.Height * 1.8f));
+            foreach (var variant in Variants)
+            {
+                if (Vote(ParseDamage(await OcrReader.ReadAsync(shot, cell, variant))) is { } v)
                     return v;
             }
         }
@@ -335,12 +396,12 @@ public static class StatScanner
     /// <summary>定位用的寬鬆格式：數字緊接「(」再接數字，例如 49(4+45)、字小時讀壞的 51(477)。不含 %（排除經驗值那行）。</summary>
     private static readonly Regex LooseStat = new(@"^\d{1,6}\(\d", RegexOptions.Compiled);
 
-    private static async Task<(int? Int, int? Luk)> ReadIntLukAsync(Bitmap shot, IReadOnlyList<OcrLine> lines)
+    private static async Task<(int? Str, int? Dex, int? Int, int? Luk)> ReadStatsAsync(Bitmap shot, IReadOnlyList<OcrLine> lines)
     {
         var anchors = lines.Where(l => !l.Text.Contains('%') && LooseStat.IsMatch(l.Text))
                            .OrderBy(l => l.Bounds.Y).ToList();
         if (anchors.Count == 0)
-            return (null, null);
+            return (null, null, null, null);
 
         // 同一欄的錨點才算：以最左邊的錨點為準，x 相差太多的排除（例如其他視窗剛好有類似格式）
         float h = Median(anchors.Select(a => a.Bounds.Height));
@@ -366,10 +427,10 @@ public static class StatScanner
             for (int k = -4; k <= 1; k++)
             {
                 if (Enumerable.Range(k, 4).All(i => rows[i] is not null))
-                    return (rows[k + 2], rows[k + 3]);
+                    return (rows[k], rows[k + 1], rows[k + 2], rows[k + 3]);
             }
         }
-        return (null, null);
+        return (null, null, null, null);
     }
 
     /// <summary>逐一換影像處理方式讀這一行，第一個通過「基礎＋加成＝總值」驗算的就採用。</summary>

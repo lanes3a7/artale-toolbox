@@ -13,9 +13,6 @@ public sealed class StatRatioInputs
     public int Main { get; set; } = 700;
     public int Secondary { get; set; } = 105;
 
-    /// <summary>畫面上顯示的「攻擊」，選填（0 = 不填），只用來和反推的實際攻擊力比較。</summary>
-    public int DisplayedAttack { get; set; }
-
     public Change OptionA { get; set; } = new() { Attack = 2 };
     public Change OptionB { get; set; } = new() { Main = 10 };
 

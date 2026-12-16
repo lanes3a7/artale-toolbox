@@ -13,10 +13,13 @@ public sealed class BossSlot
     /// <summary>自動循環：時間到後自動從頭再倒數，不用再按重置鍵（固定間隔施放的技能）。</summary>
     public bool Loop { get; set; }
 
+    /// <summary>語音提醒：轉紅時唸出「X秒後名稱」。預設關閉，每個倒數器各自勾選。</summary>
+    public bool Voice { get; set; }
+
     public BossSlot Clone() => (BossSlot)MemberwiseClone();
 }
 
-/// <summary>一組有名稱的倒數器設定（例如一隻 BOSS）：五個倒數器的啟用狀態、名稱、秒數、自動循環，以及剩幾秒轉紅。</summary>
+/// <summary>一組有名稱的倒數器設定（例如一隻 BOSS）：五個倒數器的啟用狀態、名稱、秒數、自動循環、語音，以及剩幾秒轉紅。</summary>
 public sealed class BossPreset : IPreset<BossPreset>
 {
     public string Name { get; set; } = "";
@@ -40,9 +43,6 @@ public sealed class BossSettings : IFloatingSettings
     /// <summary>目前使用中的五個倒數器（套用方案時從方案複製過來）。</summary>
     public List<BossSlot> Slots { get; set; } = new();
     public int WarnSeconds { get; set; } = 30;
-
-    /// <summary>語音：倒數器轉紅時唸出「X秒後技能名稱」。預設關閉，在設定勾選才開；不隨方案切換。</summary>
-    public bool Voice { get; set; }
 
     /// <summary>每個倒數器的重置鍵（含修飾鍵）。按鍵不隨方案切換，換方案時按鍵位置不變。</summary>
     public List<Keys> Keys { get; set; } = new();

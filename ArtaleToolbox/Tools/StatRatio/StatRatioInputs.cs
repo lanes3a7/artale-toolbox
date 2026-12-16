@@ -7,15 +7,14 @@ public sealed class StatRatioInputs
 {
     public string Weapon { get; set; } = "弓";
 
-    /// <summary>true：用表攻算；false：用主、副屬性算。</summary>
-    public bool UseRange { get; set; } = true;
+    // 能力值視窗上一定準的數字：表攻、主屬性、副屬性（攻擊力與熟練度由這些反推）
+    public int MinDamage { get; set; } = 2290;
+    public int MaxDamage { get; set; } = 3802;
+    public int Main { get; set; } = 700;
+    public int Secondary { get; set; } = 105;
 
-    public int MinDamage { get; set; } = 360;
-    public int MaxDamage { get; set; } = 642;
-    public int Main { get; set; } = 300;
-    public int Secondary { get; set; } = 50;
-    public int Attack { get; set; } = 60;
-    public int Mastery { get; set; } = 60;
+    /// <summary>畫面上顯示的「攻擊」，選填（0 = 不填），只用來和反推的實際攻擊力比較。</summary>
+    public int DisplayedAttack { get; set; }
 
     public Change OptionA { get; set; } = new() { Attack = 2 };
     public Change OptionB { get; set; } = new() { Main = 10 };

@@ -4,7 +4,8 @@ using ArtaleToolbox.Platform;
 namespace ArtaleToolbox.Tools.StatRatio;
 
 /// <summary>
-/// 屬攻比計算機：選武器、填表攻（或主、副屬性）與攻擊力，算出加 1 攻擊力等於加幾點主屬性；
+/// 屬攻比計算機：選武器、填表攻與主、副屬性（都照抄能力值視窗），反推遊戲實際用的攻擊力與熟練度，
+/// 算出加 1 攻擊力等於加幾點主屬性。畫面上的「攻擊」不一定包含所有來源（例如淬鍊），所以不拿來算；
 /// 下方可以比較兩種變化（例如兩件裝備）各讓表攻提高多少。數值一改就即時重算。
 /// </summary>
 public sealed class StatRatioForm : Form
@@ -17,15 +18,11 @@ public sealed class StatRatioForm : Form
     private readonly StatRatioInputs _inputs = StatRatioInputs.Load();
 
     private readonly ComboBox _weapon = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Margin = new Padding(3, 3, 8, 3) };
-    private readonly RadioButton _byRange = new() { Text = "用表攻", AutoSize = true, BackColor = Color.Transparent };
-    private readonly RadioButton _byStats = new() { Text = "用主、副屬性", AutoSize = true, BackColor = Color.Transparent, Margin = new Padding(16, 3, 3, 3) };
     private readonly NumericUpDown _min = NewNumber(0, 999999);
     private readonly NumericUpDown _max = NewNumber(0, 999999);
     private readonly NumericUpDown _main = NewNumber(0, 99999);
     private readonly NumericUpDown _secondary = NewNumber(0, 99999);
-    private readonly NumericUpDown _attack = NewNumber(0, 9999);
-    private readonly NumericUpDown _mastery = NewNumber(10, 100);
-    private readonly Label _minLabel = NewLabel("表攻最小"), _maxLabel = NewLabel("表攻最大");
+    private readonly NumericUpDown _shownAttack = NewNumber(0, 9999);
     private readonly Label _mainLabel = NewLabel("主屬性"), _secondaryLabel = NewLabel("副屬性");
     private readonly Label _derived = NewHint("");
     private readonly Label _status = NewHint("");
@@ -76,8 +73,7 @@ public sealed class StatRatioForm : Form
         LoadInputs();
 
         _weapon.SelectedIndexChanged += (_, _) => Recalculate();
-        _byRange.CheckedChanged += (_, _) => Recalculate();
-        foreach (var n in new[] { _min, _max, _main, _secondary, _attack, _mastery }.Concat(_a.Numbers).Concat(_b.Numbers))
+        foreach (var n in new[] { _min, _max, _main, _secondary, _shownAttack }.Concat(_a.Numbers).Concat(_b.Numbers))
         {
             n.ValueChanged += (_, _) => Recalculate();
             n.TextChanged += (_, _) => Recalculate();
@@ -102,20 +98,18 @@ public sealed class StatRatioForm : Form
         Pair(NewLabel("武器種類"), _weapon);
         Span(NewHint("括號是武器係數；有兩個數字的，前面算最大傷害、後面算最小傷害。"));
 
-        Span(NewTitle("角色數值", top: 10));
-        var mode = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Color.Transparent, Margin = new Padding(0, 0, 0, 4) };
-        mode.Controls.Add(_byRange);
-        mode.Controls.Add(_byStats);
-        Span(mode);
-        Pair(_minLabel, _min);
-        Pair(_maxLabel, _max);
+        Span(NewTitle("角色數值（照抄能力值視窗）", top: 10));
+        Pair(NewLabel("表攻最小"), _min);
+        Pair(NewLabel("表攻最大"), _max);
         Pair(_mainLabel, _main);
         Pair(_secondaryLabel, _secondary);
-        Pair(NewLabel("攻擊力"), _attack);
-        Pair(NewLabel("熟練度 %"), _mastery);
-        Span(_derived);
-        Span(NewHint("表攻、攻擊力都照抄能力值視窗（攻擊力是武器、裝備、增益加總後的數字）。熟練度只影響「看平均傷害」的結果。"));
+        Span(NewHint("主、副屬性填加上裝備後的總和（例如 300 (+45) 填 345）。攻擊力與熟練度會從這些數字反推，不用填。"));
         Span(_status);
+        Span(_derived);
+
+        Span(NewTitle("選填", top: 10));
+        Pair(NewLabel("畫面上的攻擊"), _shownAttack);
+        Span(NewHint("填了會和反推的實際攻擊力比較；不填（0）就不比較。"));
 
         grid.RowCount = row + 1;
         while (grid.RowStyles.Count <= row)
@@ -162,21 +156,14 @@ public sealed class StatRatioForm : Form
         if (_loading)
             return;
         var w = SelectedWeapon;
-        bool byRange = _byRange.Checked;
-        foreach (var c in new Control[] { _minLabel, _min, _maxLabel, _max })
-            c.Visible = byRange;
-        foreach (var c in new Control[] { _mainLabel, _main, _secondaryLabel, _secondary })
-            c.Visible = !byRange;
         _mainLabel.Text = $"主屬性（{w.MainStat}）";
         _secondaryLabel.Text = $"副屬性（{w.SecondaryStat}）";
         _a.SetStatNames(w);
         _b.SetStatNames(w);
 
-        double attack = Read(_attack), mastery = Read(_mastery) / 100.0;
-        string? error = attack <= 0 ? "攻擊力要大於 0。"
-            : byRange && Read(_max) <= 0 ? "表攻最大要大於 0。"
-            : byRange && Read(_min) > Read(_max) ? "表攻最小不能大於最大。"
-            : !byRange && Read(_main) <= 0 ? "主屬性要大於 0。"
+        string? error = Read(_max) <= 0 ? "表攻最大要大於 0。"
+            : Read(_min) > Read(_max) ? "表攻最小不能大於最大。"
+            : Read(_main) <= 0 ? "主屬性要大於 0。"
             : null;
         _status.ForeColor = Bad;
         _status.Text = error ?? "";
@@ -186,10 +173,21 @@ public sealed class StatRatioForm : Form
             return;
         }
 
-        var build = byRange
-            ? Build.FromRange(w, Read(_min), Read(_max), attack, mastery)
-            : Build.FromStats(w, Read(_main), Read(_secondary), attack, mastery);
-        _derived.Text = byRange ? "" : $"推算表攻：{Math.Floor(build.Min):0} ~ {Math.Floor(build.Max):0}（可對照能力值視窗）";
+        var build = Build.FromDisplay(w, Read(_min), Read(_max), Read(_main), Read(_secondary));
+        double attack = build.Attack, mastery = build.Mastery;
+        // 熟練度一定在 10%～100% 之間（再留一點捨去誤差）；超出範圍代表武器選錯或數字抄錯
+        if (mastery is < 0.08 or > 1.02)
+        {
+            _status.Text = $"反推熟練度是 {mastery * 100:0}%，不合理：請確認武器種類、表攻與主、副屬性有沒有抄錯。";
+            ClearResults();
+            return;
+        }
+        double shown = Read(_shownAttack);
+        string compare = shown <= 0 ? ""
+            : Math.Abs(attack - shown) < 0.5 ? "，和畫面上的攻擊一樣"
+            : $"，比畫面上的攻擊{(attack > shown ? "多" : "少")} {Math.Abs(attack - shown):0.#}（畫面上的攻擊不一定包含淬鍊等所有來源）";
+        _derived.ForeColor = Gfx.Ink;
+        _derived.Text = $"反推實際攻擊力：{attack:0.#}{compare}\n反推熟練度：{mastery * 100:0}%";
 
         _ratioTitle.Text = $"{w.Name}，攻擊力 {attack:0}";
         _ratio.Text = $"1 攻擊力 ≈ {build.RatioByMax:0.00} {w.MainStat}";
@@ -228,14 +226,11 @@ public sealed class StatRatioForm : Form
         _loading = true;
         static decimal Clamp(NumericUpDown n, decimal v) => Math.Clamp(v, n.Minimum, n.Maximum);
         _weapon.SelectedItem = Weapon.All.FirstOrDefault(w => w.Name == _inputs.Weapon) ?? Weapon.All[0];
-        _byRange.Checked = _inputs.UseRange;
-        _byStats.Checked = !_inputs.UseRange;
         _min.Value = Clamp(_min, _inputs.MinDamage);
         _max.Value = Clamp(_max, _inputs.MaxDamage);
         _main.Value = Clamp(_main, _inputs.Main);
         _secondary.Value = Clamp(_secondary, _inputs.Secondary);
-        _attack.Value = Clamp(_attack, _inputs.Attack);
-        _mastery.Value = Clamp(_mastery, _inputs.Mastery);
+        _shownAttack.Value = Clamp(_shownAttack, _inputs.DisplayedAttack);
         _a.Load(_inputs.OptionA);
         _b.Load(_inputs.OptionB);
         _loading = false;
@@ -244,13 +239,11 @@ public sealed class StatRatioForm : Form
     private void SaveInputs()
     {
         _inputs.Weapon = SelectedWeapon.Name;
-        _inputs.UseRange = _byRange.Checked;
         _inputs.MinDamage = (int)Read(_min);
         _inputs.MaxDamage = (int)Read(_max);
         _inputs.Main = (int)Read(_main);
         _inputs.Secondary = (int)Read(_secondary);
-        _inputs.Attack = (int)Read(_attack);
-        _inputs.Mastery = (int)Read(_mastery);
+        _inputs.DisplayedAttack = (int)Read(_shownAttack);
         _inputs.OptionA = _a.ToInput();
         _inputs.OptionB = _b.ToInput();
     }

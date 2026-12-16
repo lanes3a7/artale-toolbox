@@ -65,6 +65,10 @@ internal static class SmokeTest
             if (Math.Abs(a.Max - 642) > 0.01 || Math.Abs(a.RatioByMax - 5.245) > 0.01 || Math.Abs(b.RatioByMax - a.RatioByMax) > 1e-9
                 || Math.Abs(b.RatioByAverage - a.RatioByAverage) > 1e-9)
                 throw new InvalidOperationException($"屬攻比算錯：{a.Max} {a.RatioByMax} {b.RatioByMax} {a.RatioByAverage} {b.RatioByAverage}");
+            // 實測資料（2026-12-16）：敏 700、力 105、熟練 65%，遊戲表攻 2290 ~ 3802 → 反推攻擊力 153（畫面顯示 149）
+            var real = Tools.StatRatio.Build.FromDisplay(bow, 2290, 3802, 700, 105);
+            if (real.Attack != 153 || Math.Abs(real.Mastery - 0.65) > 0.005 || Math.Abs(real.RatioByMax - 4.777) > 0.005)
+                throw new InvalidOperationException($"反推錯誤：攻擊 {real.Attack}、熟練 {real.Mastery}、屬攻比 {real.RatioByMax}");
             // 1 攻擊力的最大傷害增加量 = 屬攻比 × 1 主屬性的增加量
             double perAtk = a.Plus(1, 0, 0).Max - a.Max, perMain = a.Plus(0, 1, 0).Max - a.Max;
             if (Math.Abs(perAtk / perMain - a.RatioByMax) > 0.05)

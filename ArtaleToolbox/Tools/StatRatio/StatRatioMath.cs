@@ -42,6 +42,21 @@ public readonly record struct Build(Weapon Weapon, double KMax, double KMin, dou
     public static Build FromRange(Weapon w, double min, double max, double attack, double mastery) =>
         new(w, max * 100 / attack, min * 100 / attack, attack, mastery);
 
+    /// <summary>
+    /// 用能力值視窗上一定準的數字（表攻、主屬性、副屬性）反推遊戲實際用的攻擊力與熟練度。
+    /// 畫面上的「攻擊」不一定包含所有來源（例如淬鍊），所以不用它。
+    /// 表攻是捨去小數後的整數：能找到讓「捨去後剛好等於表攻最大」的整數攻擊力就用它，否則用連續值。
+    /// </summary>
+    public static Build FromDisplay(Weapon w, double min, double max, double main, double secondary)
+    {
+        double kMax = main * w.MaxCoef + secondary;
+        double lo = max * 100 / kMax, hi = (max + 1) * 100 / kMax;
+        double attack = Math.Ceiling(lo - 1e-9) < hi ? Math.Ceiling(lo - 1e-9) : lo;
+        double kMin = min * 100 / attack;
+        double mastery = main > 0 ? (kMin - secondary) / (main * w.MinCoef * 0.9) : 0;
+        return new Build(w, kMax, kMin, attack, mastery);
+    }
+
     public double Max => KMax * Attack / 100;
     public double Min => KMin * Attack / 100;
     public double Average => (Max + Min) / 2;

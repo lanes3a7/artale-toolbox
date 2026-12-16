@@ -4,7 +4,13 @@
 - **大版**（2.0、3.0…）：新增工具。
 - **小版**（1.1、1.2…）：修正問題或調整既有工具的功能。
 
-改版時更新 `GameToolbox/GameToolbox.csproj` 的 `<Version>`，在這裡加一段紀錄，並打上 `v大版.小版` 的 git tag。
+改版時更新 `ArtaleToolbox/ArtaleToolbox.csproj` 的 `<Version>`，在這裡加一段紀錄，並打上 `v大版.小版` 的 git tag。
+
+## v4.1（2026-12-16）
+
+- **自動更新**：工具目錄開啟時會檢查 GitHub（lanes3a7/artale-toolbox）有沒有新版，有的話顯示更新內容並詢問；選「立即升級」會自動下載、驗證、換檔並重新開啟，也可以稍後再說或略過這個版本。
+- 更名為 **Artale 小工具箱**：執行檔改為 ArtaleToolbox.exe，設定資料夾改為 %AppData%\ArtaleToolbox（第一次開啟時自動從舊的 GameToolbox 資料夾搬過來）。
+- 這一版要手動下載一次，之後的版本就會自動提示升級。
 
 ## v4.0（2026-12-14）
 

@@ -1,0 +1,135 @@
+#if SMOKE_TEST
+using System.Text.Json;
+
+using ArtaleToolbox.Common;
+using ArtaleToolbox.Platform;
+using ArtaleToolbox.Tools.BossTimer;
+using ArtaleToolbox.Tools.ExpTracker;
+
+namespace ArtaleToolbox;
+
+/// <summary>
+/// 發佈版（裁剪過的單一執行檔）的冒煙測試：只在定義 SMOKE_TEST 時編譯，正式版不含這段。
+/// 打開每個工具與設定視窗並截圖、跑一次 OCR 與 JSON 序列化，確認裁剪沒有拿掉需要的程式碼。
+/// 不關閉視窗、不寫入使用者的設定檔（最後直接結束程序）。
+/// <para>用法：<c>dotnet publish … -p:DefineConstants=SMOKE_TEST</c>，再執行 <c>ArtaleToolbox.exe 輸出資料夾 [測試截圖.png]</c>。</para>
+/// </summary>
+internal static class SmokeTest
+{
+    public static void Run(string outDir, string? image)
+    {
+        Directory.CreateDirectory(outDir);
+        var log = new List<string>();
+        int failures = 0;
+
+        void Check(string name, Action action)
+        {
+            try
+            {
+                action();
+                log.Add($"OK   {name}");
+            }
+            catch (Exception ex)
+            {
+                failures++;
+                log.Add($"FAIL {name}: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        void Snap(Control c, string name)
+        {
+            using var bmp = new Bitmap(Math.Max(1, c.Width), Math.Max(1, c.Height));
+            c.DrawToBitmap(bmp, new Rectangle(Point.Empty, c.Size));
+            bmp.Save(Path.Combine(outDir, name + ".png"));
+        }
+
+        void ShowAndSnap(Form form, string name)
+        {
+            form.Show();
+            Application.DoEvents();
+            Snap(form, name);
+        }
+
+        Check("launcher", () => ShowAndSnap(new LauncherForm(), "launcher"));
+        Check("update parse", () =>
+        {
+            const string json = """
+                {"tag_name":"v4.1","html_url":"https://example.invalid/r","draft":false,"prerelease":false,
+                 "body":"- **修正**：某個問題\n- 新增：某功能",
+                 "assets":[{"name":"notes.txt","size":1,"browser_download_url":"x"},
+                           {"name":"ArtaleToolbox.exe","size":123,"digest":"sha256:ABCD","browser_download_url":"https://example.invalid/ArtaleToolbox.exe"}]}
+                """;
+            var info = Updater.Parse(json, new Version(4, 0)) ?? throw new InvalidOperationException("沒有偵測到新版");
+            if (info.Version != new Version(4, 1) || info.Size != 123 || info.Sha256 != "abcd" || info.Notes.Contains("**"))
+                throw new InvalidOperationException($"解析錯誤：{info}");
+            if (Updater.Parse(json, new Version(4, 1)) is not null || Updater.Parse(json, new Version(5, 0)) is not null)
+                throw new InvalidOperationException("同版或較新版不應提示更新");
+            ShowAndSnap(new UpdateForm(info), "dlg-update");
+        });
+        foreach (var tool in ToolRegistry.All)
+            Check($"tool {tool.Name}", () => ShowAndSnap(tool.CreateWindow(), "tool-" + tool.GetType().Name));
+
+        var respawn = Tools.RespawnTimer.Settings.Load();
+        var boss = BossSettings.Load();
+        var tracker = TrackerSettings.Load();
+        Check("dialog respawn keys", () => ShowAndSnap(new Tools.RespawnTimer.KeySettingsForm(respawn), "dlg-respawn-keys"));
+        Check("dialog respawn timing", () => ShowAndSnap(new Tools.RespawnTimer.SettingsForm(respawn), "dlg-respawn-timing"));
+        Check("dialog tracker keys", () => ShowAndSnap(new TrackerKeysForm(tracker, respawn), "dlg-tracker-keys"));
+        Check("dialog boss", () => ShowAndSnap(new BossSettingsForm(boss), "dlg-boss"));
+        Check("dialog source window", () => ShowAndSnap(new SourceWindowForm(tracker, IntPtr.Zero), "dlg-source"));
+        Check("leveling math", () =>
+        {
+            // Artale 實測：表攻 406～701 打鋼之肥肥（物防 350）→ 214～509；打防禦 0 → 不變
+            var t = new Tools.Leveling.Target("鋼之肥肥", 2200, 72, 350);
+            int cut = Tools.Leveling.LevelingMath.Reduction(t, false);
+            long lo = Tools.Leveling.LevelingMath.Hit(406, 1, cut), hi = Tools.Leveling.LevelingMath.Hit(701, 1, cut);
+            if (cut != 192 || lo != 214 || hi != 509 || Tools.Leveling.LevelingMath.Hit(157, 1, cut) != 1)
+                throw new InvalidOperationException($"防禦扣減算錯：扣 {cut}，{lo}～{hi}");
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var stats = new Tools.Leveling.Stats(300, 50, 60, 0.6, 3.4, 0.55, 2.4);
+            var targets = new[] { new Tools.Leveling.Target("沙漠毒蠍", 780, 58, 40), new Tools.Leveling.Target("洛伊德", 4400, 168, 180), new Tools.Leveling.Target("刺棘魚", 17000, 1400, 645) };
+            var s1 = new Tools.Leveling.Skill("二連箭", 0.65, 2, 1);
+            var s2 = new Tools.Leveling.Skill("疾風射擊", 1.6, 1, 4);
+            var c1 = Tools.Leveling.LevelingMath.Thresholds(targets, s1, s2, stats, false, false);
+            var c2 = Tools.Leveling.LevelingMath.Thresholds(targets, s1, s2, stats, false, true);
+            log.Add($"     thresholds {sw.ElapsedMilliseconds} ms: " + string.Join(", ", c1.Select(x => $"{x.Attack}:{x.From}->{x.To}")) + " | " + string.Join(", ", c2.Select(x => $"{x.Attack}:{x.From}->{x.To}")));
+        });
+        Check("monster db extras", () =>
+        {
+            var all = Tools.AccCalculator.MonsterDb.All;
+            var m = all.First(x => x.Name == "藍菇菇");
+            if (m.Drops is not { Length: > 0 } || m.PhysDef is null || m.Maps is not { Length: > 0 })
+                throw new InvalidOperationException("怪物資料缺少掉落、防禦或地圖");
+            var noImage = all.Where(x => x.Img is not null && Tools.AccCalculator.MonsterDb.ImageOf(x) is null).Select(x => x.Name).ToList();
+            if (noImage.Count > 0)
+                throw new InvalidOperationException("讀不到怪物圖片：" + string.Join("、", noImage.Take(5)));
+        });
+
+        Check("json round trip", () =>
+        {
+            var back = JsonSerializer.Deserialize<BossSettings>(JsonSerializer.Serialize(boss))!;
+            if (back.Presets.Count != boss.Presets.Count || back.Keys.Count != boss.Keys.Count)
+                throw new InvalidOperationException("BossSettings 序列化後內容不同");
+            JsonSerializer.Deserialize<Tools.RespawnTimer.Settings>(JsonSerializer.Serialize(respawn));
+            JsonSerializer.Deserialize<TrackerSettings>(JsonSerializer.Serialize(tracker));
+        });
+
+        if (image is not null)
+        {
+            Check("ocr", () =>
+            {
+                using var bmp = new Bitmap(image);
+                var lines = OcrReader.ReadLinesAsync(bmp, 1.5).GetAwaiter().GetResult();
+                var hud = PcHudReader.ReadAsync(bmp, null).GetAwaiter().GetResult();
+                log.Add($"     ocr lines={lines.Count} hud={hud}");
+                if (lines.Count == 0)
+                    throw new InvalidOperationException("OCR 沒有讀到任何文字");
+            });
+        }
+
+        log.Add(failures == 0 ? "ALL OK" : $"{failures} FAILED");
+        File.WriteAllLines(Path.Combine(outDir, "smoke.log"), log);
+        Environment.Exit(failures == 0 ? 0 : 1);
+    }
+}
+#endif

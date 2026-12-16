@@ -8,6 +8,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../GameToolbox/GameToolbox.csproj" />
+    <ProjectReference Include="../../ArtaleToolbox/ArtaleToolbox.csproj" />
   </ItemGroup>
 </Project>

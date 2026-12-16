@@ -4,7 +4,7 @@ using System.Drawing.Imaging;
 using System.Text;
 using System.Text.Json;
 
-using GameToolbox.Tools.ExpTracker;
+using ArtaleToolbox.Tools.ExpTracker;
 
 // 經驗值條讀取的測試圖庫。
 // 每張來源截圖（images/，正確答案在 cases.json）產生多種變形，逐一用 PcHudReader 讀，統計：

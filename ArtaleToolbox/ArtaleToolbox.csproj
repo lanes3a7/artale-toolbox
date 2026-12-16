@@ -1,0 +1,46 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>ArtaleToolbox</AssemblyName>
+    <RootNamespace>ArtaleToolbox</RootNamespace>
+    <!-- 版本規則：新增工具升大版（2.0、3.0…），修正或調整既有功能升小版（1.1、1.2…）。改版時同步更新 CHANGELOG.md 並打 git tag。 -->
+    <Version>4.1.0</Version>
+    <Product>Artale 小工具箱</Product>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <!-- 自動更新的來源：GitHub repo（owner/name），程式啟動時查它的最新 Release。空的就不檢查。 -->
+    <UpdateRepo>lanes3a7/artale-toolbox</UpdateRepo>
+  </PropertyGroup>
+  <!--
+    發佈檔縮小（只影響 dotnet publish）：
+    - SatelliteResourceLanguages：只保留繁體中文的 .NET 內建訊息，不帶其他 12 種語言。
+    - PublishTrimmed + TrimMode=partial：只裁剪標明可裁剪的框架程式庫，並拿掉完全沒用到的 WPF 等；這個程式自己與 WinForms 不裁剪。
+      WinForms 官方不保證裁剪相容，所以改版發佈前用 SmokeTest.cs（-p:DefineConstants=SMOKE_TEST）確認每個工具都能開。
+    - 保留 COM 互通（WinForms 需要）與 JSON 反射序列化（設定檔）。
+  -->
+  <PropertyGroup>
+    <SatelliteResourceLanguages>zh-Hant</SatelliteResourceLanguages>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <_SuppressWinFormsTrimError>true</_SuppressWinFormsTrimError>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="HudBench" />
+    <AssemblyMetadata Include="UpdateRepo" Value="$(UpdateRepo)" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Tools/AccCalculator/Data/monsters.json" LogicalName="ArtaleToolbox.Monsters.json" />
+    <EmbeddedResource Include="Tools/AccCalculator/Data/img/*.png" LogicalName="ArtaleToolbox.MonsterImg.%(Filename)" />
+    <EmbeddedResource Include="app.ico" LogicalName="ArtaleToolbox.App.ico" />
+  </ItemGroup>
+</Project>

@@ -11,6 +11,7 @@ public sealed class ToolCard : Control
 
     private readonly ITool? _tool;
     private readonly Font _nameFont = new("Microsoft JhengHei UI", 12, FontStyle.Bold);
+    private readonly Font _nameFontSmall = new("Microsoft JhengHei UI", 10.5f, FontStyle.Bold); // 名稱太長時改用
     private readonly Font _descFont = new("Microsoft JhengHei UI", 9);
     private bool _hover;
     private bool _pressed;
@@ -92,7 +93,9 @@ public sealed class ToolCard : Control
         g.ResetTransform();
         var nameRect = ToDevice(new RectangleF(card.X + 80, card.Y + 16, card.Width - 90, 28), scale);
         var descRect = ToDevice(new RectangleF(card.X + 80, card.Y + 44, card.Width - 90, card.Height - 52), scale);
-        Gfx.Text(g, _tool.Name, _nameFont, nameRect, Gfx.Ink,
+        var nameFont = TextRenderer.MeasureText(g, _tool.Name, _nameFont, Size.Empty, TextFormatFlags.NoPadding).Width > nameRect.Width
+            ? _nameFontSmall : _nameFont;
+        Gfx.Text(g, _tool.Name, nameFont, nameRect, Gfx.Ink,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         Gfx.Text(g, _tool.Description, _descFont, descRect, Gfx.Brown,
             TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak);
@@ -128,6 +131,7 @@ public sealed class ToolCard : Control
         if (disposing)
         {
             _nameFont.Dispose();
+            _nameFontSmall.Dispose();
             _descFont.Dispose();
         }
         base.Dispose(disposing);

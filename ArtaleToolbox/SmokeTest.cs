@@ -51,6 +51,19 @@ internal static class SmokeTest
         }
 
         Check("launcher", () => ShowAndSnap(new LauncherForm(), "launcher"));
+        Check("stat ratio math", () =>
+        {
+            var bow = Tools.StatRatio.Weapon.All.First(w => w.Name == "弓");
+            var a = Tools.StatRatio.Build.FromStats(bow, 300, 50, 60, 0.6);
+            var b = Tools.StatRatio.Build.FromRange(bow, a.Min, a.Max, 60, 0.6);
+            if (Math.Abs(a.Max - 642) > 0.01 || Math.Abs(a.RatioByMax - 5.245) > 0.01 || Math.Abs(b.RatioByMax - a.RatioByMax) > 1e-9
+                || Math.Abs(b.RatioByAverage - a.RatioByAverage) > 1e-9)
+                throw new InvalidOperationException($"屬攻比算錯：{a.Max} {a.RatioByMax} {b.RatioByMax} {a.RatioByAverage} {b.RatioByAverage}");
+            // 1 攻擊力的最大傷害增加量 = 屬攻比 × 1 主屬性的增加量
+            double perAtk = a.Plus(1, 0, 0).Max - a.Max, perMain = a.Plus(0, 1, 0).Max - a.Max;
+            if (Math.Abs(perAtk / perMain - a.RatioByMax) > 0.05)
+                throw new InvalidOperationException($"屬攻比與實際增加量不符：{perAtk / perMain} vs {a.RatioByMax}");
+        });
         Check("release notes", () =>
         {
             string log = ReleaseNotesForm.LoadChangelog();

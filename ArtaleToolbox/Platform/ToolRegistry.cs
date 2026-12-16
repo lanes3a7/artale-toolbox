@@ -4,6 +4,7 @@ using ArtaleToolbox.Tools.ExpCalculator;
 using ArtaleToolbox.Tools.ExpTracker;
 using ArtaleToolbox.Tools.Leveling;
 using ArtaleToolbox.Tools.RespawnTimer;
+using ArtaleToolbox.Tools.StatRatio;
 
 namespace ArtaleToolbox.Platform;
 
@@ -18,5 +19,6 @@ public static class ToolRegistry
         new ExpTrackerTool(),
         new BossTimerTool(),
         new LevelingTool(),
+        new StatRatioTool(),
     };
 }

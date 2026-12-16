@@ -5,7 +5,7 @@ using ArtaleToolbox.Tools.AccCalculator;
 namespace ArtaleToolbox.Tools.Leveling;
 
 /// <summary>
-/// 鍊等換怪計算機：輸入能力值、暴擊與兩招技能，比較打各種怪物時每次攻擊的經驗，列出換怪門檻與防禦消除的增傷。
+/// 有效輸出經驗比較：輸入表攻、暴擊與兩招技能，比較打各種怪物時每次攻擊的經驗，列出換怪門檻與防禦消除的增傷。
 /// 怪物表的前四欄（名稱、HP、EXP、物防）可以編輯或新增，後面是計算結果。
 /// </summary>
 public sealed class LevelingForm : Form
@@ -23,20 +23,9 @@ public sealed class LevelingForm : Form
 
     private readonly LevelingInputs _inputs = LevelingInputs.Load();
 
-    // 能力值
-    private readonly NumericUpDown _main = NewNumber(0, 99999);
-    private readonly NumericUpDown _secondary = NewNumber(0, 99999);
-    private readonly NumericUpDown _attack = NewNumber(0, 9999);
-    private readonly NumericUpDown _mastery = NewNumber(0, 100);
-    private readonly NumericUpDown _weaponCoef = NewNumber(0, 50, 1, 0.1m);
-    private readonly Label _range = new()
-    {
-        AutoSize = true,
-        ForeColor = Accent,
-        BackColor = Color.Transparent,
-        Font = new Font("Microsoft JhengHei UI", 15, FontStyle.Bold),
-        Margin = new Padding(3, 0, 3, 4),
-    };
+    // 表攻
+    private readonly NumericUpDown _min = NewNumber(0, 999999);
+    private readonly NumericUpDown _max = NewNumber(0, 999999);
     private readonly NumericUpDown _critRate = NewNumber(0, 100);
     private readonly NumericUpDown _critDamage = NewNumber(0, 9999);
     private readonly SkillFields _skill1 = new();
@@ -100,7 +89,7 @@ public sealed class LevelingForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
 
-        Text = $"鍊等換怪計算機 - {AppShell.AppName}";
+        Text = $"有效輸出經驗比較 - {AppShell.AppName}";
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -123,7 +112,7 @@ public sealed class LevelingForm : Form
         root.Controls.Add(BuildResultPanel(), 1, 0);
         Controls.Add(root);
 
-        var header = new WoodHeader("鍊等換怪計算機", "比較兩招技能打各種怪物時，每次攻擊拿到的經驗") { Dock = DockStyle.Top, Height = 88 };
+        var header = new WoodHeader("有效輸出經驗比較", "比較兩招技能打各種怪物時，每次攻擊拿到的經驗") { Dock = DockStyle.Top, Height = 88 };
         header.Controls.Add(new BackToMenuButton(BackButtonLook.OnWood)
         {
             Location = new Point(12, 12),
@@ -134,12 +123,7 @@ public sealed class LevelingForm : Form
 
         LoadInputs();
 
-        foreach (var n in new[] { _main, _secondary, _attack, _mastery, _weaponCoef })
-        {
-            n.ValueChanged += (_, _) => { ShowRange(); MarkDirty(); };
-            n.TextChanged += (_, _) => { ShowRange(); MarkDirty(); };
-        }
-        foreach (var n in new[] { _critRate, _critDamage }.Concat(_skill1.Numbers).Concat(_skill2.Numbers))
+        foreach (var n in new[] { _min, _max, _critRate, _critDamage }.Concat(_skill1.Numbers).Concat(_skill2.Numbers))
         {
             n.ValueChanged += (_, _) => MarkDirty();
             n.TextChanged += (_, _) => MarkDirty();
@@ -152,7 +136,6 @@ public sealed class LevelingForm : Form
         _go.Click += (_, _) => Run();
         AcceptButton = _go;
 
-        ShowRange();
         UpdateSkillNames();
     }
 
@@ -174,12 +157,9 @@ public sealed class LevelingForm : Form
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
 
         int row = 0;
-        Span(grid, ref row, NewTitle("角色能力值"));
-        Pair(grid, ref row, "主屬性", _main, "副屬性", _secondary);
-        Pair(grid, ref row, "攻擊力", _attack, "熟練度 %", _mastery);
-        Pair(grid, ref row, "武器係數", _weaponCoef, null, null);
-        Span(grid, ref row, NewHint("基礎傷害區間（可對照能力值視窗的表攻）"));
-        Span(grid, ref row, _range);
+        Span(grid, ref row, NewTitle("表攻"));
+        Pair(grid, ref row, "最小", _min, "最大", _max);
+        Span(grid, ref row, NewHint("照抄能力值視窗上的表攻，例如 360 ~ 642 就填 360 和 642。"));
 
         Span(grid, ref row, NewTitle("暴擊", top: 8));
         Pair(grid, ref row, "爆率 %", _critRate, "爆傷 %", _critDamage);
@@ -253,8 +233,7 @@ public sealed class LevelingForm : Form
             BackColor = Color.Transparent,
             Font = new Font("Microsoft JhengHei UI", 8.5f),
             Margin = new Padding(3, 8, 3, 0),
-            Text = "計算方式：傷害區間最大 = (主屬性 × 武器係數 + 副屬性) × 攻擊力 ÷ 100，最小把主屬性部分再乘 熟練度 × 0.9。"
-                 + "每段在區間內隨機抽基礎傷害、各自判定暴擊（暴擊倍率 = 每段% + 爆傷%），"
+            Text = "計算方式：每段在表攻區間內隨機抽基礎傷害、各自判定暴擊（暴擊倍率 = 每段% + 爆傷%），"
                  + $"再扣掉 物防 × {LevelingMath.DefenseRate}（捨去小數），扣完最少 1。"
                  + "防禦扣法是 Artale 實測推出的（表攻整段往下平移），係數還在驗證中。"
                  + "每次 EXP = 怪物 EXP ÷ 平均幾次 × 打到幾隻，假設兩招攻速相同、怪夠多不用等重生；結果用模擬算出，門檻附近會有一點誤差。"
@@ -407,15 +386,7 @@ public sealed class LevelingForm : Form
 
     // ───────────── 計算 ─────────────
 
-    private Stats ReadStats() => new(
-        Read(_main), Read(_secondary), Read(_attack), Read(_mastery) / 100.0, Read(_weaponCoef),
-        Read(_critRate) / 100.0, Read(_critDamage) / 100.0);
-
-    private void ShowRange()
-    {
-        var s = ReadStats();
-        _range.Text = s.Max > 0 ? $"{Math.Floor(Math.Min(s.Min, s.Max)):0} ~ {Math.Floor(s.Max):0}" : "—";
-    }
+    private Stats ReadStats() => new(Read(_min), Read(_max), Read(_critRate) / 100.0, Read(_critDamage) / 100.0);
 
     private void UpdateSkillNames()
     {
@@ -477,14 +448,17 @@ public sealed class LevelingForm : Form
             ShowResults(targets, results, stats, s1, s2, brk);
 
             _thresholds.Text = "正在算換怪門檻…";
-            var only1 = await Task.Run(() => LevelingMath.Thresholds(list, s1, s2, stats, brk, false, cancel: cts.Token), cts.Token);
-            var both = await Task.Run(() => LevelingMath.Thresholds(list, s1, s2, stats, brk, true, cancel: cts.Token), cts.Token);
+            // 表攻從目前的 30% 掃到 300%（最小與最大等比例變動）
+            double lo = Math.Max(10, stats.Max * 0.3), hi = Math.Max(lo + 10, stats.Max * 3);
+            var only1 = await Task.Run(() => LevelingMath.Thresholds(list, s1, s2, stats, brk, false, lo, hi, cancel: cts.Token), cts.Token);
+            var both = await Task.Run(() => LevelingMath.Thresholds(list, s1, s2, stats, brk, true, lo, hi, cancel: cts.Token), cts.Token);
             if (cts.IsCancellationRequested)
                 return;
-            string Lines(IReadOnlyList<(int Attack, int From, int To)> c) => c.Count == 0
-                ? "　攻擊力 5～400 之間，最好的怪都不會變"
-                : string.Join("\n", c.Select(x => $"　攻擊力約 {x.Attack}：{list[x.From].Name} → {list[x.To].Name}"));
-            _thresholds.Text = "換怪門檻（主屬性、副屬性、熟練度不變，只調整攻擊力）\n"
+            string Range(int max) => $"{Math.Round(stats.ScaledTo(max).Min):0} ~ {max}";
+            string Lines(IReadOnlyList<(int Max, int From, int To)> c) => c.Count == 0
+                ? $"　表攻 {Range((int)lo)} 到 {Range((int)hi)} 之間，最好的怪都不會變"
+                : string.Join("\n", c.Select(x => $"　表攻約 {Range(x.Max)}：{list[x.From].Name} → {list[x.To].Name}"));
+            _thresholds.Text = "換怪門檻（表攻最小、最大等比例提高或降低時）\n"
                 + $"只用{s1.Name}：\n{Lines(only1)}\n"
                 + $"兩招都能用（{s2.Name}打到 {s2.Targets:0.#} 隻）：\n{Lines(both)}";
             _status.Text = "已更新" + (brk ? "（含防禦消除）" : "") + "。";
@@ -498,8 +472,10 @@ public sealed class LevelingForm : Form
 
     private static string? Validate(Stats s, Skill s1, Skill s2)
     {
-        if (s.Main <= 0 || s.Attack <= 0 || s.WeaponCoef <= 0)
-            return "主屬性、攻擊力、武器係數要大於 0。";
+        if (s.Max <= 0)
+            return "表攻最大要大於 0。";
+        if (s.Min > s.Max)
+            return "表攻最小不能大於最大。";
         foreach (var (k, i) in new[] { (s1, 1), (s2, 2) })
         {
             if (k.Percent <= 0)
@@ -562,11 +538,8 @@ public sealed class LevelingForm : Form
     private void LoadInputs()
     {
         static decimal Clamp(NumericUpDown n, decimal v) => Math.Clamp(v, n.Minimum, n.Maximum);
-        _main.Value = Clamp(_main, _inputs.Main);
-        _secondary.Value = Clamp(_secondary, _inputs.Secondary);
-        _attack.Value = Clamp(_attack, _inputs.Attack);
-        _mastery.Value = Clamp(_mastery, _inputs.Mastery);
-        _weaponCoef.Value = Clamp(_weaponCoef, _inputs.WeaponCoef);
+        _min.Value = Clamp(_min, _inputs.MinDamage);
+        _max.Value = Clamp(_max, _inputs.MaxDamage);
         _critRate.Value = Clamp(_critRate, _inputs.CritRate);
         _critDamage.Value = Clamp(_critDamage, _inputs.CritDamage);
         _skill1.Load(_inputs.Skill1);
@@ -579,11 +552,8 @@ public sealed class LevelingForm : Form
 
     private void SaveInputs()
     {
-        _inputs.Main = (int)Read(_main);
-        _inputs.Secondary = (int)Read(_secondary);
-        _inputs.Attack = (int)Read(_attack);
-        _inputs.Mastery = (int)Read(_mastery);
-        _inputs.WeaponCoef = (decimal)Read(_weaponCoef);
+        _inputs.MinDamage = (int)Read(_min);
+        _inputs.MaxDamage = (int)Read(_max);
         _inputs.CritRate = (int)Read(_critRate);
         _inputs.CritDamage = (int)Read(_critDamage);
         _inputs.Skill1 = _skill1.ToInput();

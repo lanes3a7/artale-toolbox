@@ -51,6 +51,13 @@ internal static class SmokeTest
         }
 
         Check("launcher", () => ShowAndSnap(new LauncherForm(), "launcher"));
+        Check("release notes", () =>
+        {
+            string log = ReleaseNotesForm.LoadChangelog();
+            if (!log.StartsWith("## v") || !log.Contains("## v1.0"))
+                throw new InvalidOperationException("內嵌的 CHANGELOG 讀不到或格式不對");
+            ShowAndSnap(new ReleaseNotesForm(), "dlg-release-notes");
+        });
         Check("update parse", () =>
         {
             const string json = """
@@ -86,13 +93,13 @@ internal static class SmokeTest
             if (cut != 192 || lo != 214 || hi != 509 || Tools.Leveling.LevelingMath.Hit(157, 1, cut) != 1)
                 throw new InvalidOperationException($"防禦扣減算錯：扣 {cut}，{lo}～{hi}");
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var stats = new Tools.Leveling.Stats(300, 50, 60, 0.6, 3.4, 0.55, 2.4);
+            var stats = new Tools.Leveling.Stats(360, 642, 0.55, 2.4);
             var targets = new[] { new Tools.Leveling.Target("沙漠毒蠍", 780, 58, 40), new Tools.Leveling.Target("洛伊德", 4400, 168, 180), new Tools.Leveling.Target("刺棘魚", 17000, 1400, 645) };
             var s1 = new Tools.Leveling.Skill("二連箭", 0.65, 2, 1);
             var s2 = new Tools.Leveling.Skill("疾風射擊", 1.6, 1, 4);
-            var c1 = Tools.Leveling.LevelingMath.Thresholds(targets, s1, s2, stats, false, false);
-            var c2 = Tools.Leveling.LevelingMath.Thresholds(targets, s1, s2, stats, false, true);
-            log.Add($"     thresholds {sw.ElapsedMilliseconds} ms: " + string.Join(", ", c1.Select(x => $"{x.Attack}:{x.From}->{x.To}")) + " | " + string.Join(", ", c2.Select(x => $"{x.Attack}:{x.From}->{x.To}")));
+            var c1 = Tools.Leveling.LevelingMath.Thresholds(targets, s1, s2, stats, false, false, 190, 1930);
+            var c2 = Tools.Leveling.LevelingMath.Thresholds(targets, s1, s2, stats, false, true, 190, 1930);
+            log.Add($"     thresholds {sw.ElapsedMilliseconds} ms: " + string.Join(", ", c1.Select(x => $"{x.Max}:{x.From}->{x.To}")) + " | " + string.Join(", ", c2.Select(x => $"{x.Max}:{x.From}->{x.To}")));
         });
         Check("monster db extras", () =>
         {

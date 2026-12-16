@@ -10,7 +10,7 @@
     <AssemblyName>ArtaleToolbox</AssemblyName>
     <RootNamespace>ArtaleToolbox</RootNamespace>
     <!-- 版本規則：新增工具升大版（2.0、3.0…），修正或調整既有功能升小版（1.1、1.2…）。改版時同步更新 CHANGELOG.md 並打 git tag。 -->
-    <Version>4.1.0</Version>
+    <Version>4.2.0</Version>
     <Product>Artale 小工具箱</Product>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>app.ico</ApplicationIcon>
@@ -42,5 +42,6 @@
     <EmbeddedResource Include="Tools/AccCalculator/Data/monsters.json" LogicalName="ArtaleToolbox.Monsters.json" />
     <EmbeddedResource Include="Tools/AccCalculator/Data/img/*.png" LogicalName="ArtaleToolbox.MonsterImg.%(Filename)" />
     <EmbeddedResource Include="app.ico" LogicalName="ArtaleToolbox.App.ico" />
+    <EmbeddedResource Include="../CHANGELOG.md" LogicalName="ArtaleToolbox.Changelog.md" Link="CHANGELOG.md" />
   </ItemGroup>
 </Project>

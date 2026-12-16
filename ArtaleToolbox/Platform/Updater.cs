@@ -105,11 +105,32 @@ public static class Updater
     public sealed class Settings
     {
         public string? SkippedTag { get; set; }
+
+        /// <summary>上次開啟時的版本，用來判斷是不是剛升級完。</summary>
+        public string? LastRunVersion { get; set; }
     }
 
     private static Settings LoadSettings() => JsonFile.Load<Settings>(SettingsPath);
 
-    public static void Skip(UpdateInfo info) => JsonFile.Save(SettingsPath, new Settings { SkippedTag = info.Tag });
+    public static void Skip(UpdateInfo info)
+    {
+        var settings = LoadSettings();
+        settings.SkippedTag = info.Tag;
+        JsonFile.Save(SettingsPath, settings);
+    }
+
+    /// <summary>記下這次開啟的版本；如果比上次開啟的版本新（剛升級完）回傳 true。第一次使用（沒有紀錄）不算。</summary>
+    public static bool RecordRunAndCheckUpgraded()
+    {
+        var settings = LoadSettings();
+        string current = Current.ToString();
+        if (settings.LastRunVersion == current)
+            return false;
+        bool upgraded = Version.TryParse(settings.LastRunVersion, out var last) && last < Current;
+        settings.LastRunVersion = current;
+        JsonFile.Save(SettingsPath, settings);
+        return upgraded;
+    }
 
     // ───────────── 下載與換檔 ─────────────
 

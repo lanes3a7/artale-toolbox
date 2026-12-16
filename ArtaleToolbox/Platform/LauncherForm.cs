@@ -50,6 +50,10 @@ public sealed class LauncherForm : Form
         }
 
         var header = new WoodHeader(AppShell.AppName, $"選擇要使用的工具　·　{AppShell.VersionText}") { Dock = DockStyle.Top, Height = HeaderHeight };
+        var notes = new WoodPillButton("版本資訊") { Size = new Size(76, 26) };
+        notes.Location = new Point(ClientSize.Width - notes.Width - 10, 10);
+        notes.Click += (_, _) => ShowReleaseNotes();
+        header.Controls.Add(notes);
         Controls.Add(header);
         ResumeLayout(true);
     }
@@ -58,8 +62,16 @@ public sealed class LauncherForm : Form
     {
         base.OnShown(e);
 #if !SMOKE_TEST
+        if (Updater.RecordRunAndCheckUpgraded())
+            ShowReleaseNotes(); // 剛升級完：先讓使用者看這版更新了什麼
         _ = CheckForUpdateAsync();
 #endif
+    }
+
+    private void ShowReleaseNotes()
+    {
+        using var form = new ReleaseNotesForm();
+        form.ShowDialog(this);
     }
 
     /// <summary>啟動時在背景查新版；有新版才跳出詢問，查不到（沒網路等）就安靜略過。</summary>

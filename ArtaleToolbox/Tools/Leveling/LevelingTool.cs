@@ -5,8 +5,8 @@ namespace ArtaleToolbox.Tools.Leveling;
 
 public sealed class LevelingTool : ITool
 {
-    public string Name => "鍊等換怪計算機";
-    public string Description => "比較兩招技能打各種怪物時每次攻擊的經驗，算出換怪門檻。";
+    public string Name => "有效輸出經驗比較";
+    public string Description => "填表攻與兩招技能，比較打各種怪每次攻擊的經驗，算出換怪門檻。";
 
     public Form CreateWindow() => new LevelingForm();
 

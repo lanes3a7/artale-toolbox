@@ -2,14 +2,12 @@ using ArtaleToolbox.Common;
 
 namespace ArtaleToolbox.Tools.Leveling;
 
-/// <summary>鍊等換怪計算機的輸入值，關閉時存到 %AppData%\ArtaleToolbox\leveling-calculator.json。</summary>
+/// <summary>有效輸出經驗比較的輸入值，關閉時存到 %AppData%\ArtaleToolbox\leveling-calculator.json。</summary>
 public sealed class LevelingInputs
 {
-    public int Main { get; set; } = 300;
-    public int Secondary { get; set; } = 50;
-    public int Attack { get; set; } = 60;
-    public int Mastery { get; set; } = 60;
-    public decimal WeaponCoef { get; set; } = 3.4m;
+    /// <summary>能力值視窗上的表攻（最小、最大）。</summary>
+    public int MinDamage { get; set; } = 360;
+    public int MaxDamage { get; set; } = 642;
     public int CritRate { get; set; } = 55;
     public int CritDamage { get; set; } = 240;
 

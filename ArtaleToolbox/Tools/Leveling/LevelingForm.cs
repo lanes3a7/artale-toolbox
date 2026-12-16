@@ -217,10 +217,17 @@ public sealed class LevelingForm : Form
         bar.Controls.Add(_pick);
         var add = new Button { Text = "加入", AutoSize = true, Margin = new Padding(3, 3, 3, 3) };
         var remove = new Button { Text = "移除選取的怪", AutoSize = true, Margin = new Padding(12, 3, 3, 3) };
+        var preset = new Button { Text = "帶入常見練等怪", AutoSize = true, Margin = new Padding(3, 2, 8, 2) };
         bar.Controls.Add(add);
         bar.Controls.Add(remove);
         body.Controls.Add(bar);
-        body.Controls.Add(NewHint("名稱、HP、EXP、物防可以直接修改，也可以在最下面一列自己輸入新的怪。"));
+        // 第二行：常見練等怪按鈕 + 說明（放同一行會把表格撐得比面板寬）
+        var line2 = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Color.Transparent, Margin = new Padding(0) };
+        var hint = NewHint("名稱、HP、EXP、物防可以直接修改，也可以在最下面一列自己輸入新的怪。");
+        hint.Margin = new Padding(3, 7, 3, 4);
+        line2.Controls.Add(preset);
+        line2.Controls.Add(hint);
+        body.Controls.Add(line2);
 
         SetupGrid();
         body.Controls.Add(_grid);
@@ -245,6 +252,7 @@ public sealed class LevelingForm : Form
         _pick.Items.AddRange(MonsterDb.All.Select(m => m.Name).Distinct().ToArray<object>());
         add.Click += (_, _) => AddFromDb();
         remove.Click += (_, _) => RemoveSelected();
+        preset.Click += (_, _) => LoadPreset();
         return column;
     }
 
@@ -354,6 +362,30 @@ public sealed class LevelingForm : Form
             _status.Text = $"「{m.Name}」沒有物防資料，先填 0，請自己修改。";
         }
         _pick.Text = "";
+    }
+
+    /// <summary>「帶入常見練等怪」的清單（名稱以內建怪物資料為準，數值也從資料帶入）。</summary>
+    internal static readonly string[] PresetMonsters =
+        { "菇菇寶貝", "青蛙", "黑肥肥", "火肥肥", "沙漠毒蠍", "鋼鐵穆太", "洛伊德", "魔龍", "刺鰭魚" };
+
+    /// <summary>把表格換成常見練等怪；表格裡有清單外的怪時先確認，免得自己輸入的怪被清掉。</summary>
+    private void LoadPreset()
+    {
+        _grid.EndEdit();
+        var custom = ReadTargets().Select(t => t.Target.Name).Where(n => !PresetMonsters.Contains(n)).ToList();
+        if (custom.Count > 0 && MessageBox.Show(this,
+                $"表格會換成 {PresetMonsters.Length} 隻常見練等怪，目前的「{string.Join("、", custom.Take(5))}{(custom.Count > 5 ? "…" : "")}」會被移除。要繼續嗎？",
+                "帶入常見練等怪", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
+            return;
+
+        _grid.Rows.Clear();
+        foreach (var name in PresetMonsters)
+        {
+            var m = MonsterDb.All.FirstOrDefault(x => x.Name == name);
+            if (m is not null)
+                _grid.Rows.Add(m.Name, m.Hp, m.Exp, m.PhysDef ?? 0);
+        }
+        Run();
     }
 
     private void RemoveSelected()

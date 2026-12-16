@@ -51,6 +51,12 @@ internal static class SmokeTest
         }
 
         Check("launcher", () => ShowAndSnap(new LauncherForm(), "launcher"));
+        Check("leveling preset", () =>
+        {
+            var missing = Tools.Leveling.LevelingForm.PresetMonsters.Where(n => Tools.AccCalculator.MonsterDb.All.All(m => m.Name != n)).ToList();
+            if (missing.Count > 0)
+                throw new InvalidOperationException("常見練等怪不在怪物資料裡：" + string.Join(",", missing));
+        });
         Check("stat ratio math", () =>
         {
             var bow = Tools.StatRatio.Weapon.All.First(w => w.Name == "弓");

@@ -113,6 +113,13 @@ internal static class SmokeTest
                 throw new InvalidOperationException($"防禦扣減算錯：扣 {cut}，{lo}～{hi}");
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var stats = new Tools.Leveling.Stats(360, 642, 0.55, 2.4);
+            // 命中率是獨立乘區：50% 命中時每次攻擊的經驗剛好是 100% 的一半（同一組亂數）
+            var mob = new Tools.Leveling.Target("洛伊德", 4400, 168, 180);
+            var skill = new Tools.Leveling.Skill("二連箭", 0.65, 2, 1);
+            double full = Tools.Leveling.LevelingMath.Simulate(mob, skill, stats, false, 2000, new Random(7)).ExpPerAttack;
+            double half = Tools.Leveling.LevelingMath.Simulate(mob with { HitRate = 0.5 }, skill, stats, false, 2000, new Random(7)).ExpPerAttack;
+            if (Math.Abs(half / full - 0.5) > 1e-9 || Tools.Leveling.LevelingMath.Simulate(mob with { HitRate = 0 }, skill, stats, false, 10, new Random(7)).CanKill)
+                throw new InvalidOperationException($"命中率乘區算錯：{full} → {half}");
             var targets = new[] { new Tools.Leveling.Target("沙漠毒蠍", 780, 58, 40), new Tools.Leveling.Target("洛伊德", 4400, 168, 180), new Tools.Leveling.Target("刺棘魚", 17000, 1400, 645) };
             var s1 = new Tools.Leveling.Skill("二連箭", 0.65, 2, 1);
             var s2 = new Tools.Leveling.Skill("疾風射擊", 1.6, 1, 4);

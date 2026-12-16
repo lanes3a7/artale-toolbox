@@ -26,6 +26,8 @@ public sealed class LevelingForm : Form
     // 表攻
     private readonly NumericUpDown _min = NewNumber(0, 999999);
     private readonly NumericUpDown _max = NewNumber(0, 999999);
+    private readonly NumericUpDown _charLevel = NewNumber(1, AccMath.MaxCharLevel);
+    private readonly NumericUpDown _accuracy = NewNumber(0, 9999);
     private readonly NumericUpDown _critRate = NewNumber(0, 100);
     private readonly NumericUpDown _critDamage = NewNumber(0, 9999);
     private readonly SkillFields _skill1 = new();
@@ -70,7 +72,7 @@ public sealed class LevelingForm : Form
     private readonly Label _thresholds = new()
     {
         AutoSize = true,
-        MaximumSize = new Size(640, 0),
+        MaximumSize = new Size(800, 0),
         ForeColor = Gfx.Ink,
         BackColor = Color.Transparent,
         Margin = new Padding(3, 6, 3, 0),
@@ -79,8 +81,8 @@ public sealed class LevelingForm : Form
     private CancellationTokenSource? _running;
 
     // 表格欄位
-    private const int ColName = 0, ColHp = 1, ColExp = 2, ColDef = 3, ColCut = 4,
-        ColS1Hits = 5, ColS1Exp = 6, ColS2Hits = 7, ColS2Exp = 8, ColS1Break = 9, ColS2Break = 10;
+    private const int ColName = 0, ColHp = 1, ColExp = 2, ColDef = 3, ColLevel = 4, ColAvoid = 5, ColHit = 6, ColCut = 7,
+        ColS1Hits = 8, ColS1Exp = 9, ColS2Hits = 10, ColS2Exp = 11, ColS1Break = 12, ColS2Break = 13;
 
     public LevelingForm()
     {
@@ -95,7 +97,7 @@ public sealed class LevelingForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = PageBack;
         Font = new Font("Microsoft JhengHei UI", 10);
-        ClientSize = new Size(1100, 830);
+        ClientSize = new Size(1260, 830);
 
         var root = new TableLayoutPanel
         {
@@ -123,7 +125,7 @@ public sealed class LevelingForm : Form
 
         LoadInputs();
 
-        foreach (var n in new[] { _min, _max, _critRate, _critDamage }.Concat(_skill1.Numbers).Concat(_skill2.Numbers))
+        foreach (var n in new[] { _min, _max, _charLevel, _accuracy, _critRate, _critDamage }.Concat(_skill1.Numbers).Concat(_skill2.Numbers))
         {
             n.ValueChanged += (_, _) => MarkDirty();
             n.TextChanged += (_, _) => MarkDirty();
@@ -131,7 +133,7 @@ public sealed class LevelingForm : Form
         _skill1.Name.TextChanged += (_, _) => { UpdateSkillNames(); MarkDirty(); };
         _skill2.Name.TextChanged += (_, _) => { UpdateSkillNames(); MarkDirty(); };
         _defenseBreak.CheckedChanged += (_, _) => MarkDirty();
-        _grid.CellValueChanged += (_, e) => { if (e.RowIndex >= 0 && e.ColumnIndex <= ColDef) MarkDirty(); };
+        _grid.CellValueChanged += (_, e) => { if (e.RowIndex >= 0 && e.ColumnIndex <= ColAvoid) MarkDirty(); };
         _grid.RowsRemoved += (_, _) => MarkDirty();
         _go.Click += (_, _) => Run();
         AcceptButton = _go;
@@ -160,6 +162,10 @@ public sealed class LevelingForm : Form
         Span(grid, ref row, NewTitle("表攻"));
         Pair(grid, ref row, "最小", _min, "最大", _max);
         Span(grid, ref row, NewHint("照抄能力值視窗上的表攻，例如 360 ~ 642 就填 360 和 642。"));
+
+        Span(grid, ref row, NewTitle("命中", top: 8));
+        Pair(grid, ref row, "等級", _charLevel, "命中", _accuracy);
+        Span(grid, ref row, NewHint("命中照抄能力值視窗；怪物的等級與迴避在右邊表格，用來算命中率。"));
 
         Span(grid, ref row, NewTitle("暴擊", top: 8));
         Pair(grid, ref row, "爆率 %", _critRate, "爆傷 %", _critDamage);
@@ -235,7 +241,7 @@ public sealed class LevelingForm : Form
         body.Controls.Add(new Label
         {
             AutoSize = true,
-            MaximumSize = new Size(640, 0),
+            MaximumSize = new Size(800, 0),
             ForeColor = Muted,
             BackColor = Color.Transparent,
             Font = new Font("Microsoft JhengHei UI", 8.5f),
@@ -243,6 +249,7 @@ public sealed class LevelingForm : Form
             Text = "計算方式：每段在表攻區間內隨機抽基礎傷害、各自判定暴擊（暴擊倍率 = 每段% + 爆傷%），"
                  + $"再扣掉 物防 × {LevelingMath.DefenseRate}（捨去小數），扣完最少 1。"
                  + "防禦扣法是 Artale 實測推出的（表攻整段往下平移），係數還在驗證中。"
+                 + "命中率用命中率計算機的公式（等級差與迴避），打不中的攻擊不算傷害，平均幾次會除以命中率。"
                  + "每次 EXP = 怪物 EXP ÷ 平均幾次 × 打到幾隻，假設兩招攻速相同、怪夠多不用等重生；結果用模擬算出，門檻附近會有一點誤差。"
                  + "防禦消除增傷是用公式直接算每段平均傷害多了多少。",
         });
@@ -298,7 +305,10 @@ public sealed class LevelingForm : Form
         Col("HP", 78, true);
         Col("EXP", 62, true);
         Col("物防", 50, true);
-        Col("每段扣", 52, false);
+        Col("等級", 44, true);
+        Col("迴避", 44, true);
+        Col("命中率", 54, false);
+        Col("每段扣", 50, false);
         Col("技能1\n平均幾次", 66, false);
         Col("技能1\n每次 EXP", 70, false);
         Col("技能2\n平均幾次", 66, false);
@@ -308,14 +318,14 @@ public sealed class LevelingForm : Form
 
         _grid.CellValidating += (_, e) =>
         {
-            if (e.ColumnIndex is not (ColHp or ColExp or ColDef))
+            if (e.ColumnIndex is not (ColHp or ColExp or ColDef or ColLevel or ColAvoid))
                 return;
             string text = Convert.ToString(e.FormattedValue)?.Replace(",", "").Trim() ?? "";
             if (text.Length == 0 || (long.TryParse(text, out long v) && v >= 0))
                 return;
             e.Cancel = true;
             _status.ForeColor = Bad;
-            _status.Text = "HP、EXP、物防請填 0 以上的整數。";
+            _status.Text = "HP、EXP、物防、等級、迴避請填 0 以上的整數。";
         };
         _grid.DataError += (_, e) => e.ThrowException = false;
     }
@@ -355,7 +365,7 @@ public sealed class LevelingForm : Form
             _status.Text = $"怪物資料裡沒有「{name}」，可以直接在表格最下面一列自己輸入。";
             return;
         }
-        _grid.Rows.Add(m.Name, m.Hp, m.Exp, m.PhysDef ?? 0);
+        _grid.Rows.Add(m.Name, m.Hp, m.Exp, m.PhysDef ?? 0, m.Level, m.Avoid);
         if (m.PhysDef is null)
         {
             _status.ForeColor = Bad;
@@ -383,7 +393,7 @@ public sealed class LevelingForm : Form
         {
             var m = MonsterDb.All.FirstOrDefault(x => x.Name == name);
             if (m is not null)
-                _grid.Rows.Add(m.Name, m.Hp, m.Exp, m.PhysDef ?? 0);
+                _grid.Rows.Add(m.Name, m.Hp, m.Exp, m.PhysDef ?? 0, m.Level, m.Avoid);
         }
         Run();
     }
@@ -406,12 +416,17 @@ public sealed class LevelingForm : Form
                 continue;
             string name = Convert.ToString(r.Cells[ColName].Value)?.Trim() ?? "";
             long hp = Cell(r, ColHp), exp = Cell(r, ColExp), def = Cell(r, ColDef);
+            int level = (int)Math.Min(Cell(r, ColLevel), 999), avoid = (int)Math.Min(Cell(r, ColAvoid), 99999);
             if (name.Length == 0 || hp <= 0)
                 continue;
-            list.Add((r, new Target(name, hp, exp, (int)Math.Min(def, int.MaxValue))));
+            list.Add((r, new Target(name, hp, exp, (int)Math.Min(def, int.MaxValue), level, avoid, HitRate(level, avoid))));
         }
         return list;
     }
+
+    /// <summary>角色對這隻怪的物理命中率（0–1），公式同命中率計算機。</summary>
+    private double HitRate(int monLevel, int monAvoid) =>
+        AccMath.Compute(AttackType.Physical, (int)Read(_charLevel), (int)Read(_accuracy), 0, monLevel, monAvoid).Rate / 100;
 
     private static long Cell(DataGridViewRow r, int col) =>
         long.TryParse(Convert.ToString(r.Cells[col].Value)?.Replace(",", "").Trim(), out long v) ? Math.Max(0, v) : 0;
@@ -523,7 +538,7 @@ public sealed class LevelingForm : Form
     private void ShowResults(List<(DataGridViewRow Row, Target Target)> targets, List<(KillResult A, KillResult B)> results,
         Stats stats, Skill s1, Skill s2, bool brk)
     {
-        static string Hits(KillResult r) => r.CanKill ? r.Attacks.ToString("0.00") : "打不動";
+        static string Hits(Target t, KillResult r) => t.HitRate <= 0 ? "打不中" : r.CanKill ? r.Attacks.ToString("0.00") : "打不動";
         string Boost(Skill k, Target t)
         {
             double a = LevelingMath.ExpectedHit(stats, k, LevelingMath.Reduction(t.PhysDef));
@@ -548,10 +563,13 @@ public sealed class LevelingForm : Form
         {
             var (row, t) = targets[i];
             var (a, b) = results[i];
+            row.Cells[ColHit].Value = $"{Math.Floor(t.HitRate * 1000) / 10:0.#}%";
+            if (t.HitRate < 1)
+                row.Cells[ColHit].Style = new DataGridViewCellStyle { ForeColor = Bad };
             row.Cells[ColCut].Value = LevelingMath.Reduction(t, brk);
-            row.Cells[ColS1Hits].Value = Hits(a);
+            row.Cells[ColS1Hits].Value = Hits(t, a);
             row.Cells[ColS1Exp].Value = a.ExpPerAttack.ToString("0.0");
-            row.Cells[ColS2Hits].Value = Hits(b);
+            row.Cells[ColS2Hits].Value = Hits(t, b);
             row.Cells[ColS2Exp].Value = b.ExpPerAttack.ToString("0.0");
             row.Cells[ColS1Break].Value = Boost(s1, t);
             row.Cells[ColS2Break].Value = Boost(s2, t);
@@ -571,6 +589,8 @@ public sealed class LevelingForm : Form
     {
         static decimal Clamp(NumericUpDown n, decimal v) => Math.Clamp(v, n.Minimum, n.Maximum);
         _min.Value = Clamp(_min, _inputs.MinDamage);
+        _charLevel.Value = Clamp(_charLevel, _inputs.CharLevel);
+        _accuracy.Value = Clamp(_accuracy, _inputs.Accuracy);
         _max.Value = Clamp(_max, _inputs.MaxDamage);
         _critRate.Value = Clamp(_critRate, _inputs.CritRate);
         _critDamage.Value = Clamp(_critDamage, _inputs.CritDamage);
@@ -578,13 +598,20 @@ public sealed class LevelingForm : Form
         _skill2.Load(_inputs.Skill2);
         _defenseBreak.Checked = _inputs.DefenseBreak;
         foreach (var m in _inputs.Monsters)
-            _grid.Rows.Add(m.Name, m.Hp, m.Exp, m.PhysDef);
+        {
+            // v5.2 以前存的怪沒有等級與迴避：名稱在怪物資料裡就補上
+            if (m.Level == 0 && m.Avoid == 0 && MonsterDb.All.FirstOrDefault(x => x.Name == m.Name) is { } db)
+                (m.Level, m.Avoid) = (db.Level, db.Avoid);
+            _grid.Rows.Add(m.Name, m.Hp, m.Exp, m.PhysDef, m.Level, m.Avoid);
+        }
         _status.Text = "";
     }
 
     private void SaveInputs()
     {
         _inputs.MinDamage = (int)Read(_min);
+        _inputs.CharLevel = (int)Read(_charLevel);
+        _inputs.Accuracy = (int)Read(_accuracy);
         _inputs.MaxDamage = (int)Read(_max);
         _inputs.CritRate = (int)Read(_critRate);
         _inputs.CritDamage = (int)Read(_critDamage);
@@ -597,6 +624,8 @@ public sealed class LevelingForm : Form
             Hp = t.Target.Hp,
             Exp = t.Target.Exp,
             PhysDef = t.Target.PhysDef,
+            Level = t.Target.Level,
+            Avoid = t.Target.Avoid,
         }).ToList();
         _inputs.Save();
     }
@@ -643,7 +672,7 @@ public sealed class LevelingForm : Form
     {
         Text = text,
         AutoSize = true,
-        MaximumSize = new Size(640, 0),
+        MaximumSize = new Size(800, 0),
         ForeColor = Muted,
         BackColor = Color.Transparent,
         Font = new Font("Microsoft JhengHei UI", 9),

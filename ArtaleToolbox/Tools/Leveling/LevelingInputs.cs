@@ -8,6 +8,10 @@ public sealed class LevelingInputs
     /// <summary>能力值視窗上的表攻（最小、最大）。</summary>
     public int MinDamage { get; set; } = 360;
     public int MaxDamage { get; set; } = 642;
+
+    /// <summary>算命中率用：角色等級與能力值視窗上的命中。</summary>
+    public int CharLevel { get; set; } = 54;
+    public int Accuracy { get; set; } = 120;
     public int CritRate { get; set; } = 55;
     public int CritDamage { get; set; } = 240;
 
@@ -37,6 +41,8 @@ public sealed class LevelingInputs
         public long Hp { get; set; }
         public long Exp { get; set; }
         public int PhysDef { get; set; }
+        public int Level { get; set; }
+        public int Avoid { get; set; }
     }
 
     private static readonly string FilePath = JsonFile.AppDataPath("ArtaleToolbox", "leveling-calculator.json");

@@ -3,8 +3,8 @@ namespace ArtaleToolbox.Tools.Leveling;
 /// <summary>一招技能：每段倍率（1 = 100%）、段數、平均每次打到幾隻。</summary>
 public readonly record struct Skill(string Name, double Percent, int Lines, double Targets);
 
-/// <summary>比較用的怪物。</summary>
-public readonly record struct Target(string Name, long Hp, long Exp, int PhysDef);
+/// <summary>比較用的怪物。<paramref name="HitRate"/> 是角色對這隻怪的命中率（0–1），等級與迴避只用來算命中率。</summary>
+public readonly record struct Target(string Name, long Hp, long Exp, int PhysDef, int Level = 0, int Avoid = 0, double HitRate = 1);
 
 /// <summary>角色表攻（能力值視窗上的最小、最大傷害）與暴擊。CritRate、CritDamage 用 0–1 的比例。</summary>
 public readonly record struct Stats(double Min, double Max, double CritRate, double CritDamage)
@@ -51,10 +51,10 @@ public static class LevelingMath
     public static KillResult Simulate(Target t, Skill k, Stats s, bool defenseBreak, int trials, Random rng)
     {
         int reduction = Reduction(t, defenseBreak);
-        if (t.Hp <= 0 || Hopeless(s, k, reduction))
+        if (t.Hp <= 0 || t.HitRate <= 0 || Hopeless(s, k, reduction))
             return new KillResult(double.PositiveInfinity, 0);
         // 平均每次攻擊的傷害太低時（要打幾千下），不用模擬也知道打不動
-        if (t.Hp / Math.Max(1e-9, ExpectedHit(s, k, reduction) * k.Lines) > MaxAttacks)
+        if (t.Hp / Math.Max(1e-9, ExpectedHit(s, k, reduction) * k.Lines * t.HitRate) > MaxAttacks)
             return new KillResult(double.PositiveInfinity, 0);
 
         double lo = s.Min, span = s.Max - s.Min, crit = k.Percent + s.CritDamage;
@@ -76,7 +76,8 @@ public static class LevelingMath
             }
             total += attacks;
         }
-        double avg = (double)total / trials;
+        // 命中率是獨立的乘區：打不中的攻擊不造成傷害，平均要多打 1 / 命中率 倍
+        double avg = (double)total / trials / t.HitRate;
         return new KillResult(avg, t.Exp / avg * k.Targets);
     }
 

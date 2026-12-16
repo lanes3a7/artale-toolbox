@@ -15,6 +15,7 @@ public sealed class BossForm : FloatingToolForm
 {
     private readonly BossSettings _settings;
     private readonly long?[] _startedAt = new long?[BossSettings.MaxSlots]; // Stopwatch 時間戳；null = 尚未開始
+    private readonly (long Start, long Cycle)?[] _announced = new (long, long)?[BossSettings.MaxSlots]; // 已唸過的那一輪
     private readonly BossView _view = new();
     private readonly ToolStripMenuItem _resetMenu = new("立即重置");
 
@@ -118,6 +119,7 @@ public sealed class BossForm : FloatingToolForm
             }
             double elapsed = Stopwatch.GetElapsedTime(start).TotalSeconds;
             string hint = slot.Loop ? $"循環・{key} 重置" : $"按 {key} 重置";
+            long cycle = slot.Loop ? (long)(elapsed / slot.Seconds) : 0;
             if (slot.Loop)
                 elapsed %= slot.Seconds; // 自動循環：時間到直接從頭再倒數
             double remaining = slot.Seconds - elapsed;
@@ -128,11 +130,23 @@ public sealed class BossForm : FloatingToolForm
             }
             counting = true;
             var state = remaining <= _settings.WarnSeconds ? BossRowState.Warning : BossRowState.Running;
+            if (state == BossRowState.Warning)
+                Announce(i, start, cycle, slot.Name, remaining);
             rows.Add(new BossRow(slot.Name, hint, Format(Math.Ceiling(remaining)), remaining / slot.Seconds, state));
         }
         _view.Display(rows);
         // 有倒數器在倒數時才頻繁更新；全部閒置或已冷卻好時只需每秒更新文字
         TickInterval = counting ? FastTick : SlowTick;
+    }
+
+    /// <summary>轉紅時唸「X秒後名稱」，每一輪倒數只唸一次（重置或循環到下一輪才會再唸）。</summary>
+    private void Announce(int index, long start, long cycle, string name, double remaining)
+    {
+        if (_announced[index] == (start, cycle))
+            return;
+        _announced[index] = (start, cycle);
+        if (_settings.Voice)
+            VoiceAnnouncer.Speak($"{Math.Ceiling(remaining):0}秒後{name}");
     }
 
     /// <summary>秒數顯示成 m:ss，超過一小時顯示 h:mm:ss。</summary>

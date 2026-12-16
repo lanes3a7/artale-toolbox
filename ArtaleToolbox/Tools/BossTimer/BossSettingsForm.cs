@@ -30,6 +30,7 @@ public sealed class BossSettingsForm : ToolDialog
     private readonly PresetPicker<BossPreset> _presets;
     private readonly SlotRow[] _rows = Enumerable.Range(0, BossSettings.MaxSlots).Select(_ => new SlotRow()).ToArray();
     private readonly NumericUpDown _warn = new() { Minimum = 0, Maximum = 3600, Width = 70, TextAlign = HorizontalAlignment.Right, Anchor = AnchorStyles.Left };
+    private readonly CheckBox _voice = new() { Text = "語音提醒：轉紅時唸出「X秒後＋名稱」（例如「30秒後技能 1」）", AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
 
     public BossSettingsForm(BossSettings settings) : base("BOSS 技能計時設定")
     {
@@ -56,17 +57,19 @@ public sealed class BossSettingsForm : ToolDialog
 
         var warnRow = Row(FieldLabel("剩幾秒轉紅"), _warn, FieldLabel("秒"));
         warnRow.Margin = new Padding(0, 6, 0, 0);
+        _voice.Checked = settings.Voice;
 
         // 欄位先顯示目前使用中的值，方案列再選中目前的方案
         ShowValues(new BossPreset { Name = settings.ActivePreset ?? "", Slots = settings.Slots, WarnSeconds = settings.WarnSeconds });
         _presets = new PresetPicker<BossPreset>(settings.Presets, settings.ActivePreset,
             name => new BossPreset { Name = name }, StoreValues, ShowValues, () => ValidateRows(checkKeys: false));
 
-        SetContent(_presets, grid, warnRow, HintLabel(
+        SetContent(_presets, grid, warnRow, _voice, HintLabel(
             "每個倒數器對應 BOSS 的一個技能，勾選要用的（最多五個），浮窗會依啟用的數量調整高度。\n" +
             "看到 BOSS 放技能時按重置鍵，從冷卻時間重新倒數；勾「自動循環」的倒數器時間到會自動重來，\n" +
             "適合固定間隔施放的技能。" + KeyCaptureButton.Hint + "\n" +
-            "方案會記住倒數器的啟用、名稱、時間、自動循環與轉紅秒數；重置鍵固定，不隨方案改變。"));
+            "方案會記住倒數器的啟用、名稱、時間、自動循環與轉紅秒數；重置鍵與語音提醒固定，不隨方案改變。\n" +
+            "語音使用 Windows 內建的中文語音；轉紅秒數設 0 時不會唸。"));
     }
 
     private void ShowValues(BossPreset p)
@@ -116,6 +119,7 @@ public sealed class BossSettingsForm : ToolDialog
             return false;
         _settings.Presets = _presets.Presets;
         _settings.Keys = _rows.Select(r => r.Key.Key).ToList();
+        _settings.Voice = _voice.Checked;
         _settings.ApplyPreset(selected); // 套用並存檔
         return true;
     }

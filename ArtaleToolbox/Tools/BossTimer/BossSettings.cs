@@ -41,6 +41,9 @@ public sealed class BossSettings : IFloatingSettings
     public List<BossSlot> Slots { get; set; } = new();
     public int WarnSeconds { get; set; } = 30;
 
+    /// <summary>語音：倒數器轉紅時唸出「X秒後技能名稱」。預設關閉，在設定勾選才開；不隨方案切換。</summary>
+    public bool Voice { get; set; }
+
     /// <summary>每個倒數器的重置鍵（含修飾鍵）。按鍵不隨方案切換，換方案時按鍵位置不變。</summary>
     public List<Keys> Keys { get; set; } = new();
 

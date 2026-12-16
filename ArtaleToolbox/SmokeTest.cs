@@ -51,6 +51,13 @@ internal static class SmokeTest
         }
 
         Check("launcher", () => ShowAndSnap(new LauncherForm(), "launcher"));
+        Check("voice synth", () =>
+        {
+            var wav = Common.VoiceAnnouncer.SynthesizeAsync("30秒後技能 1").GetAwaiter().GetResult();
+            if (wav.Length < 4000 || System.Text.Encoding.ASCII.GetString(wav, 0, 4) != "RIFF")
+                throw new InvalidOperationException($"語音合成結果不對：{wav.Length} bytes");
+            log.Add($"     voice wav {wav.Length} bytes");
+        });
         Check("leveling preset", () =>
         {
             var missing = Tools.Leveling.LevelingForm.PresetMonsters.Where(n => Tools.AccCalculator.MonsterDb.All.All(m => m.Name != n)).ToList();

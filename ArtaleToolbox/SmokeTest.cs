@@ -111,6 +111,35 @@ internal static class SmokeTest
             if (Math.Abs(p2 - 0.75) > 1e-9 || Math.Abs(p1 - 5001.0 / 20001) > 1e-9)
                 throw new InvalidOperationException($"打死率算錯：{p2} / {p1}");
         });
+        Check("mage presets vs sheet", () =>
+        {
+            // 原表「神木+神殿」分頁（1 下打死、智力 = 魔攻 − 130、等差 0）：暴風雪 LV10/20/30、火流星 LV10/20/30
+            var s = new Tools.MageBomb.MageStats(1279, 1149, 0.8, 570, 1.1, 1.5);
+            var presets = Tools.MageBomb.MageBombForm.Presets.SelectMany(x => x.Monsters).ToList();
+            var noDb = presets.Where(p => p.DbName is not null && Tools.AccCalculator.MonsterDb.All.All(m => m.Name != p.DbName)).Select(p => p.DbName).ToList();
+            if (noDb.Count > 0)
+                throw new InvalidOperationException("帶入怪對不到內建怪物資料：" + string.Join(",", noDb));
+            var want = new (string Name, int[] Blizzard, int[] Meteor)[]
+            {
+                ("赤翼龍", new[] { 888, 771, 725 }, new[] { 1764, 1551, 1467 }),
+                ("困拉黑球", new[] { 1137, 992, 935 }, new[] { 1137, 992, 935 }),
+                ("悔恨神官", new[] { 2230, 1969, 1865 }, new[] { 1149, 1002, 944 }),
+                ("雪女", new[] { 1470, 1288, 1217 }, new[] { 1470, 1288, 1217 }),
+            };
+            int[] atk = { 420, 520, 570 };
+            foreach (var (name, bl, me) in want)
+            {
+                var p = presets.Single(x => x.Name == name);
+                for (int i = 0; i < 3; i++)
+                    foreach (var (skill, expect) in new[] { (Tools.MageBomb.MageSkill.Blizzard, bl[i]), (Tools.MageBomb.MageSkill.Meteor, me[i]) })
+                    {
+                        double elem = Tools.MageBomb.MageMath.SheetElementRate(skill, p.Tag);
+                        int? got = Tools.MageBomb.MageMath.RequiredMatk(s with { SkillAttack = atk[i] }, p.Hp, p.MagicDef, 0, elem, 1, 130);
+                        if (got is not int g || Math.Abs(g - expect) > 1)
+                            throw new InvalidOperationException($"{name} {skill} 技能{atk[i]}：算出 {got}，表上 {expect}");
+                    }
+            }
+        });
         Check("mage form", () =>
         {
             using var form = new Tools.MageBomb.MageBombForm();

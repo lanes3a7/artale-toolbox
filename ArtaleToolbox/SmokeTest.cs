@@ -59,6 +59,19 @@ internal static class SmokeTest
                 throw new InvalidOperationException($"語音合成結果不對：{wav.Length} bytes");
             log.Add($"     voice wav {wav.Length} bytes");
         });
+        Check("leveling compare toggle", () =>
+        {
+            using var form = new Tools.Leveling.LevelingForm();
+            ShowAndSnap(form, "leveling-single");
+            var compare = (Button)typeof(Tools.Leveling.LevelingForm)
+                .GetField("_compare", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(form)!;
+            compare.PerformClick();
+            Application.DoEvents();
+            Snap(form, "leveling-compare");
+            compare.PerformClick(); // 切回來，不改到使用者存的設定
+            Application.DoEvents();
+            form.Close();
+        });
         Check("leveling preset", () =>
         {
             var missing = Tools.Leveling.LevelingForm.PresetMonsters.Where(n => Tools.AccCalculator.MonsterDb.All.All(m => m.Name != n)).ToList();

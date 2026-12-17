@@ -15,8 +15,11 @@ public sealed class LevelingInputs
     public int CritRate { get; set; } = 55;
     public int CritDamage { get; set; } = 240;
 
-    public SkillInput Skill1 { get; set; } = new() { Name = "二連箭", Percent = 65, Lines = 2, Targets = 1 };
-    public SkillInput Skill2 { get; set; } = new() { Name = "疾風射擊", Percent = 160, Lines = 1, Targets = 4 };
+    public SkillInput Skill1 { get; set; } = new() { Name = "技能1", Percent = 65, Lines = 2, Targets = 1 };
+    public SkillInput Skill2 { get; set; } = new() { Name = "技能2", Percent = 160, Lines = 1, Targets = 4 };
+
+    /// <summary>是否比較兩招技能；預設只算技能 1，按「新增技能比較」才出現技能 2。</summary>
+    public bool CompareSkills { get; set; }
 
     public bool DefenseBreak { get; set; }
 

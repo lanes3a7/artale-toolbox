@@ -5,7 +5,8 @@ using ArtaleToolbox.Tools.AccCalculator;
 namespace ArtaleToolbox.Tools.Leveling;
 
 /// <summary>
-/// 有效輸出經驗比較：輸入表攻、暴擊與兩招技能，比較打各種怪物時每次攻擊的經驗，列出換怪門檻與防禦消除的增傷。
+/// 有效輸出經驗比較：輸入表攻、暴擊與技能（預設一招，按「新增技能比較」再加第二招），
+/// 比較打各種怪物時每次攻擊的經驗，列出換怪門檻與防禦消除的增傷。
 /// 怪物表的前四欄（名稱、HP、EXP、物防）可以編輯或新增，後面是計算結果。
 /// </summary>
 public sealed class LevelingForm : Form
@@ -32,6 +33,9 @@ public sealed class LevelingForm : Form
     private readonly NumericUpDown _critDamage = NewNumber(0, 9999);
     private readonly SkillFields _skill1 = new();
     private readonly SkillFields _skill2 = new();
+    private readonly List<Control> _skill2Controls = new(); // 技能 2 的整段欄位，不比較時隱藏
+    private readonly Button _compare = new() { AutoSize = true, Margin = new Padding(3, 8, 3, 2) };
+    private bool Comparing => _inputs.CompareSkills;
     private readonly CheckBox _defenseBreak = new()
     {
         Text = "防禦消除（怪物防禦 −20%）",
@@ -97,7 +101,7 @@ public sealed class LevelingForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = PageBack;
         Font = new Font("Microsoft JhengHei UI", 10);
-        ClientSize = new Size(1260, 830);
+        ClientSize = new Size(1260, 870);
 
         var root = new TableLayoutPanel
         {
@@ -114,7 +118,7 @@ public sealed class LevelingForm : Form
         root.Controls.Add(BuildResultPanel(), 1, 0);
         Controls.Add(root);
 
-        var header = new WoodHeader("有效輸出經驗比較", "比較兩招技能打各種怪物時，每次攻擊拿到的經驗") { Dock = DockStyle.Top, Height = 88 };
+        var header = new WoodHeader("有效輸出經驗比較", "打哪隻怪每次攻擊拿到的經驗最多，也可以比較兩招技能") { Dock = DockStyle.Top, Height = 88 };
         header.Controls.Add(new BackToMenuButton(BackButtonLook.OnWood)
         {
             Location = new Point(12, 12),
@@ -136,9 +140,11 @@ public sealed class LevelingForm : Form
         _grid.CellValueChanged += (_, e) => { if (e.RowIndex >= 0 && e.ColumnIndex <= ColAvoid) MarkDirty(); };
         _grid.RowsRemoved += (_, _) => MarkDirty();
         _go.Click += (_, _) => Run();
+        _compare.Click += (_, _) => { _inputs.CompareSkills = !_inputs.CompareSkills; ApplyCompare(); MarkDirty(); Run(); };
         AcceptButton = _go;
 
         UpdateSkillNames();
+        ApplyCompare();
     }
 
     protected override void OnShown(EventArgs e)
@@ -172,11 +178,15 @@ public sealed class LevelingForm : Form
 
         foreach (var (title, s) in new[] { ("技能 1", _skill1), ("技能 2", _skill2) })
         {
+            int before = grid.Controls.Count;
             Span(grid, ref row, NewTitle(title, top: 8));
             Pair(grid, ref row, "名稱", s.Name, null, null);
             Pair(grid, ref row, "每段 %", s.Percent, "段數", s.Lines);
             Pair(grid, ref row, "打到幾隻", s.Targets, null, null);
+            if (s == _skill2)
+                _skill2Controls.AddRange(grid.Controls.Cast<Control>().Skip(before));
         }
+        Span(grid, ref row, _compare);
         Span(grid, ref row, NewHint("「打到幾隻」填平均每次實際打到的數量，可以有小數，例如 3.5。"));
 
         Span(grid, ref row, NewTitle("戰鬥條件", top: 8));
@@ -446,7 +456,26 @@ public sealed class LevelingForm : Form
         _grid.Columns[ColS2Break].HeaderText = $"防禦消除\n{n2}增傷";
     }
 
-    private static string SkillName(SkillFields f, int n) => f.Name.Text.Trim() is { Length: > 0 } s ? s : $"技能 {n}";
+    private static string SkillName(SkillFields f, int n) => f.Name.Text.Trim() is { Length: > 0 } s ? s : $"技能{n}";
+
+    /// <summary>依是否比較兩招，顯示或隱藏技能 2 的欄位、表格欄與第二張結論卡。</summary>
+    private void ApplyCompare()
+    {
+        bool on = Comparing;
+        SuspendLayout();
+        foreach (var c in _skill2Controls)
+            c.Visible = on;
+        _compare.Text = on ? "－ 取消技能比較" : "＋ 新增技能比較";
+        foreach (int col in new[] { ColS2Hits, ColS2Exp, ColS2Break })
+            _grid.Columns[col].Visible = on;
+        _verdict2.Visible = on;
+        if (_verdict1.Parent is TableLayoutPanel verdicts)
+        {
+            verdicts.SetColumnSpan(_verdict1, on ? 1 : 2);
+            _verdict1.Margin = new Padding(0, 0, on ? 6 : 0, 0);
+        }
+        ResumeLayout(true);
+    }
 
     private Skill ReadSkill(SkillFields f, int n) =>
         new(SkillName(f, n), Read(f.Percent) / 100.0, (int)Read(f.Lines), Read(f.Targets));
@@ -462,7 +491,8 @@ public sealed class LevelingForm : Form
         _grid.EndEdit();
         var stats = ReadStats();
         var s1 = ReadSkill(_skill1, 1);
-        var s2 = ReadSkill(_skill2, 2);
+        bool compare = Comparing;
+        var s2 = compare ? ReadSkill(_skill2, 2) : s1; // 不比較時只算技能 1
         string? error = Validate(stats, s1, s2);
         var targets = ReadTargets();
         if (error is null && targets.Count == 0)
@@ -487,18 +517,18 @@ public sealed class LevelingForm : Form
             var results = await Task.Run(() => list.AsParallel().AsOrdered().Select(t =>
             {
                 var rng = new Random();
-                return (A: LevelingMath.Simulate(t, s1, stats, brk, SimTrials, rng),
-                        B: LevelingMath.Simulate(t, s2, stats, brk, SimTrials, rng));
+                var a = LevelingMath.Simulate(t, s1, stats, brk, SimTrials, rng);
+                return (A: a, B: compare ? LevelingMath.Simulate(t, s2, stats, brk, SimTrials, rng) : a);
             }).ToList(), cts.Token);
             if (cts.IsCancellationRequested)
                 return;
-            ShowResults(targets, results, stats, s1, s2, brk);
+            ShowResults(targets, results, stats, s1, s2, brk, compare);
 
             _thresholds.Text = "正在算換怪門檻…";
             // 表攻從目前的 30% 掃到 300%（最小與最大等比例變動）
             double lo = Math.Max(10, stats.Max * 0.3), hi = Math.Max(lo + 10, stats.Max * 3);
             var only1 = await Task.Run(() => LevelingMath.Thresholds(list, s1, s2, stats, brk, false, lo, hi, cancel: cts.Token), cts.Token);
-            var both = await Task.Run(() => LevelingMath.Thresholds(list, s1, s2, stats, brk, true, lo, hi, cancel: cts.Token), cts.Token);
+            var both = compare ? await Task.Run(() => LevelingMath.Thresholds(list, s1, s2, stats, brk, true, lo, hi, cancel: cts.Token), cts.Token) : null;
             if (cts.IsCancellationRequested)
                 return;
             string Range(int max) => $"{Math.Round(stats.ScaledTo(max).Min):0} ~ {max}";
@@ -506,8 +536,9 @@ public sealed class LevelingForm : Form
                 ? $"　表攻 {Range((int)lo)} 到 {Range((int)hi)} 之間，最好的怪都不會變"
                 : string.Join("\n", c.Select(x => $"　表攻約 {Range(x.Max)}：{list[x.From].Name} → {list[x.To].Name}"));
             _thresholds.Text = "換怪門檻（表攻最小、最大等比例提高或降低時）\n"
-                + $"只用{s1.Name}：\n{Lines(only1)}\n"
-                + $"兩招都能用（{s2.Name}打到 {s2.Targets:0.#} 隻）：\n{Lines(both)}";
+                + (both is null
+                    ? $"{s1.Name}：\n{Lines(only1)}"
+                    : $"只用{s1.Name}：\n{Lines(only1)}\n兩招都能用（{s2.Name}打到 {s2.Targets:0.#} 隻）：\n{Lines(both)}");
             _status.Text = "已更新" + (brk ? "（含防禦消除）" : "") + "。";
             SaveInputs();
         }
@@ -523,7 +554,7 @@ public sealed class LevelingForm : Form
             return "表攻最大要大於 0。";
         if (s.Min > s.Max)
             return "表攻最小不能大於最大。";
-        foreach (var (k, i) in new[] { (s1, 1), (s2, 2) })
+        foreach (var (k, i) in new[] { (s1, 1), (s2, 2) }.Distinct())
         {
             if (k.Percent <= 0)
                 return $"技能 {i} 的每段 % 要大於 0。";
@@ -536,7 +567,7 @@ public sealed class LevelingForm : Form
     }
 
     private void ShowResults(List<(DataGridViewRow Row, Target Target)> targets, List<(KillResult A, KillResult B)> results,
-        Stats stats, Skill s1, Skill s2, bool brk)
+        Stats stats, Skill s1, Skill s2, bool brk, bool compare)
     {
         static string Hits(Target t, KillResult r) => t.HitRate <= 0 ? "打不中" : r.CanKill ? r.Attacks.ToString("0.00") : "打不動";
         string Boost(Skill k, Target t)
@@ -550,7 +581,7 @@ public sealed class LevelingForm : Form
 
         int best1 = Enumerable.Range(0, results.Count).MaxBy(i => results[i].A.ExpPerAttack);
         int bestAll = Enumerable.Range(0, results.Count).MaxBy(i => Math.Max(results[i].A.ExpPerAttack, results[i].B.ExpPerAttack));
-        bool win2 = results[bestAll].B.ExpPerAttack > results[bestAll].A.ExpPerAttack;
+        bool win2 = compare && results[bestAll].B.ExpPerAttack > results[bestAll].A.ExpPerAttack;
 
         foreach (DataGridViewRow r in _grid.Rows)
             for (int c = ColCut; c <= ColS2Break; c++)
@@ -578,7 +609,7 @@ public sealed class LevelingForm : Form
         if (win2)
             targets[bestAll].Row.Cells[ColS2Exp].Style = BestCell;
 
-        _verdict1.SetText($"只用{s1.Name}", targets[best1].Target.Name, $"每次攻擊 {results[best1].A.ExpPerAttack:0.0} EXP");
+        _verdict1.SetText(compare ? $"只用{s1.Name}" : $"用{s1.Name}最好打的怪", targets[best1].Target.Name, $"每次攻擊 {results[best1].A.ExpPerAttack:0.0} EXP");
         var bestAllExp = Math.Max(results[bestAll].A.ExpPerAttack, results[bestAll].B.ExpPerAttack);
         _verdict2.SetText("兩招都能用", targets[bestAll].Target.Name, $"{(win2 ? s2.Name : s1.Name)}，每次攻擊 {bestAllExp:0.0} EXP");
     }

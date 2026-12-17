@@ -80,7 +80,7 @@ public sealed partial class ReleaseNotesForm : Form
             return "";
         using var reader = new StreamReader(stream);
         string text = reader.ReadToEnd().ReplaceLineEndings("\n");
-        int first = text.IndexOf("\n## ", StringComparison.Ordinal);
+        int first = text.IndexOf("\n## v", StringComparison.Ordinal); // 「## 未發布」還沒發版，不顯示
         return first < 0 ? text : text[(first + 1)..];
     }
 

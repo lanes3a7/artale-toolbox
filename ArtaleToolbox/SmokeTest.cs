@@ -19,12 +19,15 @@ internal static class SmokeTest
     public static void Run(string outDir, string? image)
     {
         Directory.CreateDirectory(outDir);
+        // 同步環境由測試自己管：只有開視窗期間（UiContext）才裝 WinForms 的，建立控制項時不要自動裝
+        WindowsFormsSynchronizationContext.AutoInstall = false;
         var log = new List<string>();
         int failures = 0;
 
         void Check(string name, Action action)
         {
             File.AppendAllText(Path.Combine(outDir, "progress.log"), name + Environment.NewLine); // 卡住時看得出是哪一項
+            SynchronizationContext.SetSynchronizationContext(null); // 預設沒有同步環境：同步等待非同步結果不會死結
             try
             {
                 action();
@@ -44,10 +47,32 @@ internal static class SmokeTest
             bmp.Save(Path.Combine(outDir, name + ".png"));
         }
 
+        // 沒有 Application.Run：視窗裡的非同步方法（例如有效輸出的「計算」）要有 WinForms 的同步環境，await 之後才會回到這個執行緒，
+        // 不然會跑到背景執行緒去改控制項。開視窗期間裝上，結束再換回來
+        // （不能整個測試都裝：OCR 等檢查在這個執行緒同步等待非同步結果，會死結）。
+        IDisposable UiContext()
+        {
+            var old = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+            return new Restore(() => SynchronizationContext.SetSynchronizationContext(old));
+        }
+
+        // 處理一段時間的訊息，讓視窗裡的非同步計算在同步環境換回去之前跑完
+        void Pump(int ms)
+        {
+            var until = DateTime.Now.AddMilliseconds(ms);
+            while (DateTime.Now < until)
+            {
+                Application.DoEvents();
+                Thread.Sleep(15);
+            }
+        }
+
         void ShowAndSnap(Form form, string name)
         {
+            using var _ = UiContext();
             form.Show();
-            Application.DoEvents();
+            Pump(2500);
             Snap(form, name);
         }
 
@@ -94,15 +119,16 @@ internal static class SmokeTest
         });
         Check("leveling compare toggle", () =>
         {
+            using var ui = UiContext();
             using var form = new Tools.Leveling.LevelingForm();
             ShowAndSnap(form, "leveling-single");
             var compare = (Button)typeof(Tools.Leveling.LevelingForm)
                 .GetField("_compare", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(form)!;
             compare.PerformClick();
-            Application.DoEvents();
+            Pump(2500);
             Snap(form, "leveling-compare");
             compare.PerformClick(); // 切回來，不改到使用者存的設定
-            Application.DoEvents();
+            Pump(2500);
             form.Close();
         });
         Check("leveling preset", () =>
@@ -289,5 +315,10 @@ internal static class SmokeTest
         File.WriteAllLines(Path.Combine(outDir, "smoke.log"), log);
         Environment.Exit(failures == 0 ? 0 : 1);
     }
+}
+
+internal sealed class Restore(Action action) : IDisposable
+{
+    public void Dispose() => action();
 }
 #endif

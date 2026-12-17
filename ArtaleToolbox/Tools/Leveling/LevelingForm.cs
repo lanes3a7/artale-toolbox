@@ -62,8 +62,8 @@ public sealed class LevelingForm : Form
     };
 
     // 結果
-    private readonly VerdictCard _verdict1 = new();
-    private readonly VerdictCard _verdict2 = new();
+    private readonly VerdictCard _verdict1 = new() { Composited = true };
+    private readonly VerdictCard _verdict2 = new() { Composited = true };
     private readonly DataGridView _grid = new();
     private readonly ComboBox _pick = new()
     {
@@ -157,7 +157,8 @@ public sealed class LevelingForm : Form
 
     private Control BuildInputPanel()
     {
-        var panel = new CreamPanel { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 8, 0), Padding = new Padding(14, 10, 14, 12) };
+        // 沒有表格的面板：整塊一起畫，切換、重算時不閃爍（有表格的面板不能這樣做，捲動會卡）
+        var panel = new CreamPanel { Composited = true, Dock = DockStyle.Fill, Margin = new Padding(0, 0, 8, 0), Padding = new Padding(14, 10, 14, 12) };
         var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, BackColor = Color.Transparent };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
@@ -275,6 +276,7 @@ public sealed class LevelingForm : Form
 
     private void SetupGrid()
     {
+        GridDoubleBuffer.Enable(_grid);
         _grid.Dock = DockStyle.Fill;
         _grid.Margin = new Padding(3, 6, 3, 0);
         _grid.BackgroundColor = Color.FromArgb(255, 250, 238);

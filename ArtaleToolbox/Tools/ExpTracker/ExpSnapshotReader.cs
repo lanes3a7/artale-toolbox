@@ -35,6 +35,9 @@ public sealed class ExpSnapshotReader
         PcHudReader.ForgetPosition();
     }
 
+    /// <summary>忘記上次讀值（重置時），位置照樣記住。</summary>
+    public void ForgetLastReading() => _lastPc = null;
+
     public async Task<ReadOutcome> ReadAsync(IntPtr window)
     {
         string? error = null;

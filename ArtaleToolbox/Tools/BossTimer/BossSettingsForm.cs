@@ -15,8 +15,8 @@ public sealed class BossSettingsForm : ToolDialog
     {
         public readonly CheckBox Enabled = new() { AutoSize = true, Anchor = AnchorStyles.None, Margin = new Padding(6, 6, 0, 3) };
         public readonly TextBox Name = new() { Width = 130, MaxLength = 16, Anchor = AnchorStyles.Left };
-        public readonly NumericUpDown Minutes = new() { Minimum = 0, Maximum = 1439, Width = 60, TextAlign = HorizontalAlignment.Right, Anchor = AnchorStyles.Left };
-        public readonly NumericUpDown Seconds = new() { Minimum = 0, Maximum = 59, Width = 50, TextAlign = HorizontalAlignment.Right, Anchor = AnchorStyles.Left };
+        public readonly NumericUpDown Minutes = new BlankAsZeroNumber() { Minimum = 0, Maximum = 1439, Width = 60, TextAlign = HorizontalAlignment.Right, Anchor = AnchorStyles.Left };
+        public readonly NumericUpDown Seconds = new BlankAsZeroNumber() { Minimum = 0, Maximum = 59, Width = 50, TextAlign = HorizontalAlignment.Right, Anchor = AnchorStyles.Left };
         public readonly CheckBox Loop = new() { AutoSize = true, Anchor = AnchorStyles.None, Margin = new Padding(6, 6, 6, 3) };
         public readonly CheckBox Voice = new() { AutoSize = true, Anchor = AnchorStyles.None, Margin = new Padding(6, 6, 6, 3) };
         public readonly KeyCaptureButton Key = new() { Width = 120, Height = 28 };

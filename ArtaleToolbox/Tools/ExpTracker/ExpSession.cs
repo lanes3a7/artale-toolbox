@@ -21,6 +21,12 @@ public sealed class ExpSession
     private TimeSpan _doneTime;      // 之前各段累積的時間
     private DateTime? _segmentStart; // 這一段開始計時的時間（按下開始／繼續的時間）
     private ExpReading? _segmentBase; // 這一段的起點讀值；開始後第一次讀到時設定
+    private ExpReading? _beforeLast;  // 倒數第二次讀值：最後一次被證實讀錯時退回這裡
+    private ExpReading? _rejected;    // 最近被略過的讀值（等級）
+    private int _rejectCount;         // 連續略過同一個等級的次數
+
+    /// <summary>連續這麼多次讀到同一個「不合理」的等級，就認定是之前那次讀錯，改用新的。</summary>
+    public const int RejectsBeforeCorrect = 3;
 
     public SessionState State { get; private set; } = SessionState.Idle;
 
@@ -60,20 +66,50 @@ public sealed class ExpSession
         _doneTime = TimeSpan.Zero;
         _segmentStart = null;
         _segmentBase = null;
+        Last = null; // 重置後不再拿舊讀值檢查等級，避免之前讀錯的等級一直擋住
+        _beforeLast = null;
+        _rejected = null;
+        _rejectCount = 0;
     }
 
     /// <summary>
     /// 加入一次讀值。等級倒退或一次跳超過 2 級多半是讀錯，略過並回傳 false。
+    /// 但連續 <see cref="RejectsBeforeCorrect"/> 次讀到同一個等級，就是之前那次讀錯了：
+    /// 丟掉最後一次讀值（這一段的經驗只算到它前一次），從新的讀值接著算。
     /// 同等級經驗變少是死亡扣經驗，照實計入。
     /// </summary>
     public bool Add(ExpReading reading)
     {
         if (Last is { } prev && (reading.Level < prev.Level || reading.Level > prev.Level + 2))
-            return false;
+        {
+            _rejectCount = _rejected?.Level == reading.Level ? _rejectCount + 1 : 1;
+            _rejected = reading;
+            if (_rejectCount < RejectsBeforeCorrect)
+                return false;
+            DropLast();
+        }
+        _rejected = null;
+        _rejectCount = 0;
+        _beforeLast = Last;
         Last = reading;
         if (State == SessionState.Running && _segmentBase is null)
             _segmentBase = reading;
         return true;
+    }
+
+    /// <summary>最後一次讀值是錯的：這一段結算到前一次讀值，下一次讀值當新的起點。</summary>
+    private void DropLast()
+    {
+        if (State == SessionState.Running && _segmentBase is { } b)
+        {
+            if (_beforeLast is { } good && good.Time >= b.Time)
+            {
+                _doneGain += good.Total - b.Total;
+                _doneTime += good.Time - b.Time;
+            }
+            _segmentBase = null;
+        }
+        Last = _beforeLast = null;
     }
 
     /// <summary>已獲得的經驗（扣掉死亡損失）。</summary>

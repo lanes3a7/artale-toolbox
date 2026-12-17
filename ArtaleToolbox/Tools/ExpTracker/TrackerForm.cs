@@ -163,6 +163,7 @@ public sealed class TrackerForm : FloatingToolForm
     private void ResetSession()
     {
         _session.Reset();
+        _reader.ForgetLastReading(); // 等級重新判斷，不受之前（可能讀錯）的等級影響
         _misses = 0;
         _nextRead = DateTime.MaxValue;
         _error = null;

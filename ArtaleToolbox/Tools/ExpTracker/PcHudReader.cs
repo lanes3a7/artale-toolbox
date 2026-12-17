@@ -392,8 +392,13 @@ public static class PcHudReader
             if (near.Count == 1)
                 return near[0];
             if (near.Count > 1)
-                // 經驗值很小時（剛升級）幾個等級的百分比都是 0.00%：比上次少就當成升級
-                return exp >= prev.Exp ? near[0] : near[1];
+            {
+                // 經驗值很小時（剛升級）幾個等級的百分比都是 0.00%：沒比上次少就是同級，比上次少就當成只升一級。
+                // 不能取「第二個候選」：原等級剛好對不上時候選是 [升一級, 升兩級]，第二個會多算一級。
+                if (exp >= prev.Exp && near.Contains(prev.Level))
+                    return prev.Level;
+                return near.Where(l => l > prev.Level).DefaultIfEmpty(near[0]).Min();
+            }
         }
 
         int? found = null;

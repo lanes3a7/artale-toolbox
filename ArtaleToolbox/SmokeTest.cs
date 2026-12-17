@@ -24,6 +24,7 @@ internal static class SmokeTest
 
         void Check(string name, Action action)
         {
+            File.AppendAllText(Path.Combine(outDir, "progress.log"), name + Environment.NewLine); // 卡住時看得出是哪一項
             try
             {
                 action();
@@ -53,7 +54,7 @@ internal static class SmokeTest
         Check("launcher", () => ShowAndSnap(new LauncherForm(), "launcher"));
         Check("voice synth", () =>
         {
-            var wav = Common.VoiceAnnouncer.SynthesizeAsync("30秒後技能 1").GetAwaiter().GetResult();
+            var wav = Task.Run(() => Common.VoiceAnnouncer.SynthesizeAsync("30秒後技能 1")).GetAwaiter().GetResult();
             if (wav.Length < 4000 || System.Text.Encoding.ASCII.GetString(wav, 0, 4) != "RIFF")
                 throw new InvalidOperationException($"語音合成結果不對：{wav.Length} bytes");
             log.Add($"     voice wav {wav.Length} bytes");
@@ -63,6 +64,45 @@ internal static class SmokeTest
             var missing = Tools.Leveling.LevelingForm.PresetMonsters.Where(n => Tools.AccCalculator.MonsterDb.All.All(m => m.Name != n)).ToList();
             if (missing.Count > 0)
                 throw new InvalidOperationException("常見練等怪不在怪物資料裡：" + string.Join(",", missing));
+        });
+        Check("blank number is zero", () =>
+        {
+            using var n = new Common.BlankAsZeroNumber { Minimum = 0, Maximum = 1439, Value = 5 };
+            n.Text = "";
+            if (n.Value != 0)
+                throw new InvalidOperationException($"清空的欄位讀到 {n.Value}，應該是 0");
+        });
+        Check("level-up infer", () =>
+        {
+            // 剛升級：經驗很小，原等級算出 0.01% 對不上，升一級、升兩級都是 0.00%，要判成升一級
+            const int L = 89;
+            long exp = (Tools.ExpCalculator.ExpTable.ToNext(L) + 9999) / 10000;
+            var prev = new Tools.ExpTracker.PcHudValue(L, Tools.ExpCalculator.ExpTable.ToNext(L) - 1000);
+            int? got = Tools.ExpTracker.PcHudReader.InferLevel(exp, 0.00m, prev);
+            log.Add($"     level-up exp {exp} → Lv.{got}");
+            if (got != L + 1)
+                throw new InvalidOperationException($"剛升級判成 Lv.{got}，應該是 {L + 1}");
+        });
+        Check("exp session recovers", () =>
+        {
+            var s = new Tools.ExpTracker.ExpSession();
+            var t = DateTime.Now;
+            s.Start(t);
+            s.Add(new(t, 89, 1000));
+            s.Add(new(t.AddSeconds(10), 89, 5000));
+            s.Add(new(t.AddSeconds(20), 91, 10)); // 讀錯：多算一級
+            for (int i = 1; i <= Tools.ExpTracker.ExpSession.RejectsBeforeCorrect; i++)
+            {
+                bool ok = s.Add(new(t.AddSeconds(20 + i * 10), 90, 100 * i));
+                if (ok != (i == Tools.ExpTracker.ExpSession.RejectsBeforeCorrect))
+                    throw new InvalidOperationException($"第 {i} 次讀到正確等級的結果不對：{ok}");
+            }
+            s.Add(new(t.AddSeconds(60), 90, 900));
+            if (s.Last?.Level != 90 || s.Gained != 4000 + 600)
+                throw new InvalidOperationException($"讀錯後沒有恢復：Lv.{s.Last?.Level} 獲得 {s.Gained}");
+            s.Reset();
+            if (s.Last is not null || !s.Add(new(t, 50, 0)))
+                throw new InvalidOperationException("重置後還在用舊的等級擋讀值");
         });
         Check("damage range parse", () =>
         {
@@ -85,7 +125,8 @@ internal static class SmokeTest
                 for (int i = 0; i < rows.Length; i++)
                     g.DrawString(rows[i], font, Brushes.Black, 200, 200 + i * 26);
             }
-            var r = Common.GameScan.StatScanner.ScanAsync(shot, new[] { Common.GameScan.StatField.Damage, Common.GameScan.StatField.Str, Common.GameScan.StatField.Dex, Common.GameScan.StatField.Luk })
+            // 放到背景執行緒等：這個執行緒建過控制項後有 WinForms 的同步環境，直接等非同步結果會死結
+            var r = Task.Run(() => Common.GameScan.StatScanner.ScanAsync(shot, new[] { Common.GameScan.StatField.Damage, Common.GameScan.StatField.Str, Common.GameScan.StatField.Dex, Common.GameScan.StatField.Luk }))
                 .GetAwaiter().GetResult();
             log.Add($"     synthetic scan: damage={r.Damage} str={r.Str} dex={r.Dex} int={r.Int} luk={r.Luk}");
             if (r.Damage != (2290, 3802) || r.Str != 105 || r.Dex != 700 || r.Luk != 4)

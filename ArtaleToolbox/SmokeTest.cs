@@ -59,6 +59,39 @@ internal static class SmokeTest
                 throw new InvalidOperationException($"語音合成結果不對：{wav.Length} bytes");
             log.Add($"     voice wav {wav.Length} bytes");
         });
+        Check("mage math vs sheet", () =>
+        {
+            // 「Artale 大法 1 刀魔攻需求表」右側：魔攻 1279、智力 1149、技能 570、魔防消除 110%、魔激 150%、魔防 710、熟練 80%、等差 0
+            // 表上最大 96251、最小 85024（表沒有捨去小數，這裡捨去，差 1 以內）
+            var s = new Tools.MageBomb.MageStats(1279, 1149, 0.8, 570, 1.1, 1.5);
+            var (min, max) = Tools.MageBomb.MageMath.Damage(s, 710, 0, 1);
+            if (Math.Abs(max - 96251) > 1 || Math.Abs(min - 85024) > 1)
+                throw new InvalidOperationException($"傷害 {min}~{max}，表上是 85024~96251");
+            // 左表（2 下打死、智力 = 魔攻 − 130）：遠古妖精 75000/600 暴風雪 LV10 → 926、LV30 → 757；
+            // 幽靈船夫 144560/600 暴風雪（表當成抗冰 ×0.5）LV10 → 2116、火流星（×1.5）LV10 → 1085
+            int? Need(int skillAtk, long hp, double elem) =>
+                Tools.MageBomb.MageMath.RequiredMatk(s with { SkillAttack = skillAtk }, hp, 600, 0, elem, 2, 130);
+            foreach (var (atk, hp, elem, want) in new[] { (420, 75000L, 1.0, 926), (570, 75000L, 1.0, 757), (420, 144560L, 0.5, 2116), (420, 144560L, 1.5, 1085) })
+                if (Need(atk, hp, elem) is not int got || Math.Abs(got - want) > 1)
+                    throw new InvalidOperationException($"需要魔攻 技能{atk} HP{hp} ×{elem}：算出 {Need(atk, hp, elem)}，表上 {want}");
+            // 技能表：暴風雪 30 等 570、MP 3500；天怒 21 等 553、MP 6950；15 等 470 / 490
+            if (Tools.MageBomb.MageMath.SkillAttack(Tools.MageBomb.MageSkill.Blizzard, 30) != 570 || Tools.MageBomb.MageMath.SkillMp(Tools.MageBomb.MageSkill.Blizzard, 30) != 3500
+                || Tools.MageBomb.MageMath.SkillAttack(Tools.MageBomb.MageSkill.Genesis, 21) != 553 || Tools.MageBomb.MageMath.SkillMp(Tools.MageBomb.MageSkill.Genesis, 21) != 6950
+                || Tools.MageBomb.MageMath.SkillAttack(Tools.MageBomb.MageSkill.Meteor, 15) != 470 || Tools.MageBomb.MageMath.SkillAttack(Tools.MageBomb.MageSkill.Genesis, 15) != 490)
+                throw new InvalidOperationException("技能攻擊力或 MP 和原表的技能表不同");
+            // 打死率：1~2 打兩下，加總 ≥ 3 的機率 3/4；1 下的機率和原表的連續公式差不多
+            double p2 = Tools.MageBomb.MageMath.KillChance(1, 2, 2, 3);
+            double p1 = Tools.MageBomb.MageMath.KillChance(80000, 100000, 1, 95000);
+            log.Add($"     mage: {min}~{max}, conv p2={p2}, p1={p1:0.0000}");
+            if (Math.Abs(p2 - 0.75) > 1e-9 || Math.Abs(p1 - 5001.0 / 20001) > 1e-9)
+                throw new InvalidOperationException($"打死率算錯：{p2} / {p1}");
+        });
+        Check("mage form", () =>
+        {
+            using var form = new Tools.MageBomb.MageBombForm();
+            ShowAndSnap(form, "mage-bomb");
+            form.Close();
+        });
         Check("leveling compare toggle", () =>
         {
             using var form = new Tools.Leveling.LevelingForm();

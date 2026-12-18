@@ -119,6 +119,14 @@ internal static class SmokeTest
             var noDb = presets.Where(p => p.DbName is not null && Tools.AccCalculator.MonsterDb.All.All(m => m.Name != p.DbName)).Select(p => p.DbName).ToList();
             if (noDb.Count > 0)
                 throw new InvalidOperationException("帶入怪對不到內建怪物資料：" + string.Join(",", noDb));
+            // 內建資料的屬性已照原表改過：暴風雪、火流星的倍率要和原表標記一致
+            foreach (var p in presets.Where(p => p.DbName is not null))
+            {
+                var m = Tools.AccCalculator.MonsterDb.All.First(x => x.Name == p.DbName);
+                foreach (var skill in new[] { Tools.MageBomb.MageSkill.Blizzard, Tools.MageBomb.MageSkill.Meteor })
+                    if (Tools.MageBomb.MageMath.ElementRate(skill, m.Weak, m.Strong, m.Immune) != Tools.MageBomb.MageMath.SheetElementRate(skill, p.Tag))
+                        throw new InvalidOperationException($"{p.DbName} {skill} 的屬性倍率和原表不同");
+            }
             var want = new (string Name, int[] Blizzard, int[] Meteor)[]
             {
                 ("赤翼龍", new[] { 888, 771, 725 }, new[] { 1764, 1551, 1467 }),

@@ -25,7 +25,8 @@ public sealed record Monster(
 /// MP、物防、魔防、掉落物、出沒地圖取自 a2983456456/artale-drop（玩家整理，UnverifiedDrops 是尚未驗證的掉落）。
 /// 介面目前只用到等級、閃避、HP、經驗值、屬性與圖片；MP、防禦、掉落、地圖先存著備用。
 /// 圖片（Data/img，縮到 128 像素內）取自 boa19950303-artale 的 monster-img，沒有的用 Maple-ACC-calculator 的 images。
-/// 困拉黑球只有「Artale 大法 1 刀魔攻需求表」的 HP、魔防、屬性，等級、閃避、經驗值還不知道（先填 0）。
+/// 困拉黑球、魔精靈只有「Artale 大法 1 刀魔攻需求表」的 HP、魔防、屬性，等級、閃避、經驗值還不知道（先填 0）；
+/// 原本 35 級、HP 14800 的「魔精靈」沒有地圖、對不上 Artale，已刪除。
 /// 屬性有幾隻照該表改過（Artale 改過的克制，見 TODO.md）。
 /// 其餘怪物與屬性資料取自 a2983456456/Maple-ACC-calculator（MapleLegends 數值，與 Artale 可能有出入）。
 /// </summary>

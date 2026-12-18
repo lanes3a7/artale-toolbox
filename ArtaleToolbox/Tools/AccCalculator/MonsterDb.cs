@@ -19,12 +19,14 @@ public sealed record Monster(
 }
 
 /// <summary>
-/// 內建怪物資料（669 筆，依等級排序），以 boa19950303-artale 命中率表（Artale）為準：
+/// 內建怪物資料（670 筆，依等級排序），以 boa19950303-artale 命中率表（Artale）為準：
 /// 該表有的怪物，等級、閃避、HP、經驗值都用它的數值（新加坡、新葉城等地圖 Artale 有調過等級）；
 /// 該表沒填閃避的，以同等級命中需求反推（需求 = 55 × 閃避 ÷ 15）。
 /// MP、物防、魔防、掉落物、出沒地圖取自 a2983456456/artale-drop（玩家整理，UnverifiedDrops 是尚未驗證的掉落）。
 /// 介面目前只用到等級、閃避、HP、經驗值、屬性與圖片；MP、防禦、掉落、地圖先存著備用。
 /// 圖片（Data/img，縮到 128 像素內）取自 boa19950303-artale 的 monster-img，沒有的用 Maple-ACC-calculator 的 images。
+/// 困拉黑球只有「Artale 大法 1 刀魔攻需求表」的 HP、魔防、屬性，等級、閃避、經驗值還不知道（先填 0）。
+/// 屬性有幾隻照該表改過（Artale 改過的克制，見 TODO.md）。
 /// 其餘怪物與屬性資料取自 a2983456456/Maple-ACC-calculator（MapleLegends 數值，與 Artale 可能有出入）。
 /// </summary>
 public static class MonsterDb

@@ -288,11 +288,11 @@ public sealed class MageBombForm : Form
 
     // ───────────── 怪物表 ─────────────
 
-    /// <summary>原表的一隻怪：名稱、屬性標記照原表；DbName 是內建怪物資料裡的名稱，用來取等級（算等差）、HP、魔防（Hp、MagicDef 是原表的值，對不到資料才用）。</summary>
+    /// <summary>原表的一隻怪：屬性標記照原表；DbName 是內建怪物資料裡的名稱，顯示的名稱、等級（算等差）、HP、魔防都用內建資料（Name、Hp、MagicDef 是原表的值，對不到資料才用）。</summary>
     internal sealed record PresetMonster(string Name, long Hp, int MagicDef, string Tag, string? DbName);
 
     /// <summary>
-    /// 「帶入」按鈕的怪物清單，照「Artale 大法 1 刀魔攻需求表」的兩個分頁：名稱、屬性照原表，HP、魔防、等級取自內建資料
+    /// 「帶入」按鈕的怪物清單，照「Artale 大法 1 刀魔攻需求表」的兩個分頁：屬性照原表，名稱、HP、魔防、等級取自內建資料
     /// （對不到的用原表的 HP、魔防，等級填 0＝不算等差）。內建資料的屬性已改成和原表一致。
     /// </summary>
     internal static readonly (string Title, PresetMonster[] Monsters)[] Presets =
@@ -309,7 +309,7 @@ public sealed class MageBombForm : Form
             new("化石龍長老", 85000, 710, "死", "化石龍長老"),
             new("雪女", 78500, 580, "死", "雪女"),
             new("魔精靈", 95000, 500, "死", null),
-            new("困拉黑球", 78000, 500, "弱火冰", null),
+            new("困拉黑球", 78000, 500, "弱火冰", "困拉黑球"),
             new("悔恨神官", 79000, 800, "冰", "悔恨的神官"),
             new("悔恨守護兵", 90000, 570, "冰", "悔恨的守護兵"),
             new("悔恨守護隊長", 99000, 590, "冰", "悔恨的守護隊長"),
@@ -322,7 +322,7 @@ public sealed class MageBombForm : Form
             new("遠古妖精(紫)", 75000, 600, "", "遠古妖精"),
             new("變身垃圾桶", 108000, 600, "", "變身垃圾桶"),
             new("不明飛天物", 110000, 600, "", "不明飛天物"),
-            new("禁止標誌", 115000, 600, "", null),
+            new("禁止標誌", 115000, 600, "", "標示牌"),
             new("測速牌", 120000, 600, "", "限速牌"),
             new("異形滅火器", 125000, 600, "", "異型滅火器"),
             new("藍色大貨車", 131580, 600, "", "藍色大貨車"),
@@ -397,7 +397,7 @@ public sealed class MageBombForm : Form
         {
             var db = p.DbName is null ? null : MonsterDb.All.FirstOrDefault(x => x.Name == p.DbName);
             // 屬性照原表（Artale 改過的克制）；HP、魔防用內建資料（原表新加坡、幽靈船魔防一律暫填 600），沒有資料才用原表的
-            AddRow(p.Name, db?.Level ?? 0, db?.Hp ?? p.Hp, db?.MagicDef ?? p.MagicDef, null, p.Tag);
+            AddRow(db?.Name ?? p.Name, db?.Level ?? 0, db?.Hp ?? p.Hp, db?.MagicDef ?? p.MagicDef, null, p.Tag);
         }
     }
 

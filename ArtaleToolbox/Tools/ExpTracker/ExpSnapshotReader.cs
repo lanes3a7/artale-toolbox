@@ -38,10 +38,15 @@ public sealed class ExpSnapshotReader
     /// <summary>忘記上次讀值（重置時），位置照樣記住。</summary>
     public void ForgetLastReading() => _lastPc = null;
 
-    public async Task<ReadOutcome> ReadAsync(IntPtr window)
+    /// <summary>
+    /// 整段（擷取＋辨識）都在背景執行緒做：讀不到時會試很多倍率與 OCR，放在畫面執行緒上浮窗會停住。
+    /// 呼叫端一次只讀一張（TrackerForm 的 _reading），所以這裡與 PcHudReader 記住的狀態不會同時被改。
+    /// </summary>
+    public Task<ReadOutcome> ReadAsync(IntPtr window) => Task.Run(() => ReadCoreAsync(window));
+
+    private async Task<ReadOutcome> ReadCoreAsync(IntPtr window)
     {
-        string? error = null;
-        using var shot = await Task.Run(() => WindowCapture.CaptureClient(window, out error));
+        using var shot = WindowCapture.CaptureClient(window, out string? error);
         if (shot is null)
             return new ReadOutcome(null, error ?? "擷取失敗", CanRetry: false);
         var time = DateTime.Now;

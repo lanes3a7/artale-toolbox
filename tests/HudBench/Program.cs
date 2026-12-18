@@ -46,6 +46,20 @@ if (args.Contains("--perf"))
             Console.WriteLine($"  範本比對 {t1:0.0} ms  候選組合 {sw3.Elapsed.TotalMilliseconds / n:0.0} ms  「{string.Concat(tk.Select(t => t.Best))}」");
         }
         Console.WriteLine($"{c.File,-22} 每次 {sw.Elapsed.TotalMilliseconds / n,6:0.0} ms  CPU {cpu.TotalMilliseconds / n,6:0.0} ms  讀值 {prev}");
+
+        // 讀不到時（狀態列被擋住、讀取畫面）：連續讀的那邊已記住位置與上次讀值，量這次讀取花多久
+        using var hidden = new Bitmap(img);
+        using (var g = Graphics.FromImage(hidden))
+            g.FillRectangle(Brushes.DimGray, 0, hidden.Height * 80 / 100, hidden.Width, hidden.Height);
+        const int m = 3;
+        proc.Refresh();
+        cpu0 = proc.TotalProcessorTime;
+        sw.Restart();
+        for (int i = 0; i < m; i++)
+            await PcHudReader.ReadAsync(hidden, prev);
+        sw.Stop();
+        proc.Refresh();
+        Console.WriteLine($"{"  讀不到時",-20} 每次 {sw.Elapsed.TotalMilliseconds / m,6:0.0} ms  CPU {(proc.TotalProcessorTime - cpu0).TotalMilliseconds / m,6:0.0} ms");
     }
     return 0;
 }

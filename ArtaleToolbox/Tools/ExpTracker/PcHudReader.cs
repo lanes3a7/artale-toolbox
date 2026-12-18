@@ -52,6 +52,9 @@ public static class PcHudReader
 
     private const int MinVotes = 2;
 
+    /// <summary>範本比對至少看到這麼多個數字，才值得再用 Windows OCR 讀。</summary>
+    private const int MinDigitsForOcr = 3;
+
     private static float? _lastScale;
     private static int _lastShift;
     // 上次讀成功時找到的狀態條與截圖大小：截圖大小沒變就直接用，省下每次找狀態條的時間
@@ -250,9 +253,11 @@ public static class PcHudReader
         // 先用範本比對（快、字小也準）：組合候選字找出符合經驗表的答案，不夠再用 Windows OCR
         if (frame.Conflicted)
             return null;
+        int digitsSeen = 0;
         foreach (float threshold in GlyphThresholds)
         {
             var tokens = HudGlyphReader.ReadTokens(shot, glyphBox, threshold, (int)Math.Round(digitStart), Math.Max(1, (int)Math.Round(1.5 * scale)));
+            digitsSeen = Math.Max(digitsSeen, tokens.Count(t => t.IsDigit));
             if (!StartsRight(tokens))
                 continue;
             if (Decode(tokens, previous) is { } decoded)
@@ -265,6 +270,10 @@ public static class PcHudReader
             else if (Count(new string(tokens.Select(t => t.Best).ToArray())) is { } value)
                 return value;
         }
+        // 範本比對連幾個像數字的東西都沒看到：這裡沒有 EXP 數字（被擋住、讀取畫面、位置不對），OCR 也讀不出來。
+        // 跳過 OCR 省下大部分時間：讀不到時原本一次要 0.3～0.9 秒，大多花在這裡
+        if (digitsSeen < MinDigitsForOcr)
+            return null;
         foreach (var (height, threshold) in Passes)
             if (Count(await OcrReader.ReadBrightTextAsync(shot, box, height, threshold)) is { } value)
                 return value;

@@ -96,8 +96,8 @@ public sealed class MageBombForm : Form
         Controls.Add(header);
         ResumeLayout(true);
 
-        foreach (MageSkill s in Enum.GetValues<MageSkill>())
-            _skill.Items.Add(MageMath.Name(s));
+        foreach (var (job, skill) in Jobs)
+            _skill.Items.Add($"{job}（{MageMath.Name(skill)}）");
         LoadInputs();
 
         foreach (var n in new[] { _skillLevel, _matk, _int, _charLevel, _mastery, _crash, _amplify, _hits })
@@ -127,7 +127,7 @@ public sealed class MageBombForm : Form
         void Pair(string label, Control c) { grid.Controls.Add(NewLabel(label), 0, row); grid.Controls.Add(c, 1, row); row++; }
 
         Span(NewTitle("大招"));
-        Pair("技能", _skill);
+        Pair("職業", _skill);
         Pair("技能等級", _skillLevel);
         Span(NewTitle("角色", top: 8));
         Pair("魔攻", _matk);
@@ -328,7 +328,15 @@ public sealed class MageBombForm : Form
         }),
     };
 
-    private MageSkill CurrentSkill => (MageSkill)Math.Max(0, _skill.SelectedIndex);
+    /// <summary>職業與它的大招：烈焰巫師和火毒一樣用火流星。</summary>
+    internal static readonly (string Job, MageSkill Skill)[] Jobs =
+    {
+        ("冰雷", MageSkill.Blizzard), ("火毒", MageSkill.Meteor), ("烈焰巫師", MageSkill.Meteor), ("主教", MageSkill.Genesis),
+    };
+
+    private int CurrentJob => Math.Clamp(_skill.SelectedIndex, 0, Jobs.Length - 1);
+
+    private MageSkill CurrentSkill => Jobs[CurrentJob].Skill;
 
     /// <param name="tag">原表的屬性標記（火、冰、死、弱火冰、強火、空字串）；null 表示依內建怪物資料判斷。</param>
     private void AddRow(string name, int level, long hp, int magicDef, double? element, string? tag = null)
@@ -535,7 +543,10 @@ public sealed class MageBombForm : Form
     {
         _loading = true;
         static decimal Clamp(NumericUpDown n, decimal v) => Math.Clamp(v, n.Minimum, n.Maximum);
-        _skill.SelectedIndex = Math.Clamp((int)_inputs.Skill, 0, _skill.Items.Count - 1);
+        int job = Array.FindIndex(Jobs, j => j.Job == _inputs.Job);
+        if (job < 0)
+            job = Math.Max(0, Array.FindIndex(Jobs, j => j.Skill == _inputs.Skill)); // 舊設定只存了技能
+        _skill.SelectedIndex = job;
         _skillLevel.Value = Clamp(_skillLevel, _inputs.SkillLevel);
         _matk.Value = Clamp(_matk, _inputs.Matk);
         _int.Value = Clamp(_int, _inputs.Int);
@@ -558,6 +569,7 @@ public sealed class MageBombForm : Form
 
     private void SaveInputs()
     {
+        _inputs.Job = Jobs[CurrentJob].Job;
         _inputs.Skill = CurrentSkill;
         _inputs.SkillLevel = (int)Read(_skillLevel);
         _inputs.Matk = (int)Read(_matk);

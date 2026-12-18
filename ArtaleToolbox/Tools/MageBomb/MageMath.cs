@@ -1,6 +1,6 @@
 namespace ArtaleToolbox.Tools.MageBomb;
 
-/// <summary>大招：暴風雪（冰雷大魔導士）、火流星（火毒大魔導士）、天怒（主教）。</summary>
+/// <summary>大招：暴風雪（冰雷）、火流星（火毒、烈焰巫師）、天怒（主教）。</summary>
 public enum MageSkill { Blizzard, Meteor, Genesis }
 
 /// <summary>算傷害用的角色數值與加成。</summary>

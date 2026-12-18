@@ -5,6 +5,8 @@ namespace ArtaleToolbox.Tools.MageBomb;
 /// <summary>大法炸怪魔攻需求的輸入值，關閉時存到 %AppData%\ArtaleToolbox\mage-bomb.json。</summary>
 public sealed class MageInputs
 {
+    /// <summary>職業（冰雷、火毒、烈焰巫師、主教）；Skill 是它的大招，舊設定只有 Skill。</summary>
+    public string Job { get; set; } = "冰雷";
     public MageSkill Skill { get; set; } = MageSkill.Blizzard;
     public int SkillLevel { get; set; } = 30;
 

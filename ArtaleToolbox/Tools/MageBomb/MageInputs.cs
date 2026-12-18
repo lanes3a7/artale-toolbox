@@ -16,9 +16,14 @@ public sealed class MageInputs
     public int CharLevel { get; set; } = 120;
     public int Mastery { get; set; } = 80;
 
-    /// <summary>魔防消除、魔力激發的傷害倍率（%）。</summary>
-    public int Crash { get; set; } = 110;
-    public int Amplify { get; set; } = 150;
+    /// <summary>魔防消除（+10%）、魔力激發（×1.5）有沒有開。</summary>
+    public bool UseCrash { get; set; } = true;
+    public bool UseAmplify { get; set; } = true;
+
+    /// <summary>主教的魂之劍（+20%）、聖靈祈禱（總傷 + 智力 × 0.025%）；烈焰巫師的火之書（總傷 + 智力 × 0.018%）。</summary>
+    public bool UseSoulSword { get; set; }
+    public bool UsePrayer { get; set; } = true;
+    public bool UseFireBook { get; set; } = true;
 
     /// <summary>幾下打死。</summary>
     public int Hits { get; set; } = 1;

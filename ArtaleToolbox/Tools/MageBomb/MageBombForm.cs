@@ -28,8 +28,11 @@ public sealed class MageBombForm : Form
     private readonly NumericUpDown _int = NewNumber(0, 9999);
     private readonly NumericUpDown _charLevel = NewNumber(1, 250);
     private readonly NumericUpDown _mastery = NewNumber(10, 100);
-    private readonly NumericUpDown _crash = NewNumber(100, 300);
-    private readonly NumericUpDown _amplify = NewNumber(100, 300);
+    private readonly CheckBox _crash = NewCheck("魔防消除（傷害 +10%）");
+    private readonly CheckBox _amplify = NewCheck("魔力激發（扣完魔防後 ×1.5）");
+    private readonly CheckBox _soulSword = NewCheck("魂之劍（傷害 +20%，和魔防消除一起 +30%）");
+    private readonly CheckBox _prayer = NewCheck("聖靈祈禱（總傷 + 智力 × 0.025%）");
+    private readonly CheckBox _fireBook = NewCheck("火之書（總傷 + 智力 × 0.018%）");
     private readonly NumericUpDown _hits = NewNumber(1, 10);
     private readonly Label _status = new()
     {
@@ -100,12 +103,15 @@ public sealed class MageBombForm : Form
             _skill.Items.Add($"{job}（{MageMath.Name(skill)}）");
         LoadInputs();
 
-        foreach (var n in new[] { _skillLevel, _matk, _int, _charLevel, _mastery, _crash, _amplify, _hits })
+        foreach (var c in new[] { _crash, _amplify, _soulSword, _prayer, _fireBook })
+            c.CheckedChanged += (_, _) => Recalculate();
+        foreach (var n in new[] { _skillLevel, _matk, _int, _charLevel, _mastery, _hits })
         {
             n.ValueChanged += (_, _) => Recalculate();
             n.TextChanged += (_, _) => Recalculate();
         }
-        _skill.SelectedIndexChanged += (_, _) => { RefreshElements(); Recalculate(); };
+        _skill.SelectedIndexChanged += (_, _) => { ShowJobBuffs(); RefreshElements(); Recalculate(); };
+        ShowJobBuffs();
         _grid.CellValueChanged += OnCellChanged;
         _grid.RowsRemoved += (_, _) => Recalculate();
         _grid.SelectionChanged += (_, _) => ShowDetail();
@@ -137,9 +143,13 @@ public sealed class MageBombForm : Form
         Span(NewHint("魔攻、智力照抄能力值視窗的總值。算需要多少魔攻時，假設之後的 AP 都點智力（魔攻和智力一起加），"
                      + "所以用「魔攻 − 智力」的差距估算智力。熟練度 Artale 大招是 80%。怪物比你高幾級，魔防就多算幾 %。"));
         Span(NewTitle("加成", top: 8));
-        Pair("魔防消除 %", _crash);
-        Pair("魔力激發 %", _amplify);
-        Span(NewHint("沒有就填 100。魔防消除算成傷害倍率，魔力激發在扣完魔防之後才乘（同原表）。主教沒有魔力激發。"));
+        Span(_crash);
+        Span(_amplify);
+        Span(_soulSword);
+        Span(_prayer);
+        Span(_fireBook);
+        Span(NewHint("魔防消除、魂之劍算成扣魔防前的傷害倍率，魔力激發在扣完魔防之後才乘（同原表）；"
+                     + "聖靈祈禱、火之書最後乘在總傷上。主教沒有魔力激發。"));
         Span(NewTitle("目標", top: 8));
         Pair("幾下打死", _hits);
         Span(NewHint("表格的「需要魔攻」是最低傷害也能在這幾下內打死（100% 打死）的魔攻。"));
@@ -198,8 +208,8 @@ public sealed class MageBombForm : Form
             BackColor = Color.Transparent,
             Font = new Font("Microsoft JhengHei UI", 8.5f),
             Margin = new Padding(3, 8, 3, 0),
-            Text = "計算方式（同「Artale 大法 1 刀魔攻需求表」）：一下 = ((魔攻² + 魔攻×1000)/300 + 0.5×智力) × 技能攻擊力% × 魔防消除 × 屬性 "
-                 + "− 魔防×0.5×(1 + 1%×等差)，再 × 魔力激發；最小傷害把魔攻×1000 換成 魔攻×1000×0.9×熟練度。"
+            Text = "計算方式（同「Artale 大法 1 刀魔攻需求表」）：一下 = ((魔攻² + 魔攻×1000)/300 + 0.5×智力) × 技能攻擊力% × 魔防消除（+10%，主教魂之劍再 +20%）× 屬性 "
+                 + "− 魔防×0.5×(1 + 1%×等差)，再 × 魔力激發 × (1 + 智力×聖靈祈禱／火之書%)；最小傷害把魔攻×1000 換成 魔攻×1000×0.9×熟練度。"
                  + "傷害在最小到最大之間平均分布，幾下打死的機率用卷積精確計算。沒有計算命中率。"
                  + "魔防消除當成傷害倍率、魔力激發在扣魔防之後才乘，是原表的假設，還沒實測驗證。",
         });
@@ -476,9 +486,26 @@ public sealed class MageBombForm : Form
 
     // ───────────── 計算 ─────────────
 
-    private MageStats StatsAt(int skillLevel) => new(
-        (int)Read(_matk), (int)Read(_int), Read(_mastery) / 100, MageMath.SkillAttack(CurrentSkill, skillLevel),
-        Read(_crash) / 100, Read(_amplify) / 100);
+    private bool IsBishop => Jobs[CurrentJob].Job == "主教";
+    private bool IsFlame => Jobs[CurrentJob].Job == "烈焰巫師";
+
+    /// <summary>依職業顯示能用的加成：主教有魂之劍、聖靈祈禱，沒有魔力激發；烈焰巫師有火之書。</summary>
+    private void ShowJobBuffs()
+    {
+        _amplify.Visible = !IsBishop;
+        _soulSword.Visible = _prayer.Visible = IsBishop;
+        _fireBook.Visible = IsFlame;
+    }
+
+    private bool AmplifyOn => !IsBishop && _amplify.Checked;
+
+    private MageStats StatsAt(int skillLevel)
+    {
+        double crash = 1 + (_crash.Checked ? 0.1 : 0) + (IsBishop && _soulSword.Checked ? 0.2 : 0);
+        double intBonus = IsBishop && _prayer.Checked ? 0.025 / 100 : IsFlame && _fireBook.Checked ? 0.018 / 100 : 0;
+        return new((int)Read(_matk), (int)Read(_int), Read(_mastery) / 100, MageMath.SkillAttack(CurrentSkill, skillLevel),
+            crash, AmplifyOn ? 1.5 : 1, intBonus);
+    }
 
     private int LevelDiff(Target t) => t.Level - (int)Read(_charLevel);
 
@@ -529,12 +556,12 @@ public sealed class MageBombForm : Form
         double avg = (min + max) / 2.0;
         string Chance(int n) => $"{MageMath.KillChance(min, max, n, t.Hp) * 100:0.##}%";
         int ms = MageMath.CastMs(CurrentSkill);
-        int mp = MageMath.SkillMp(CurrentSkill, (int)Read(_skillLevel)) * (Read(_amplify) > 100 ? 2 : 1);
+        int mp = MageMath.SkillMp(CurrentSkill, (int)Read(_skillLevel)) * (AmplifyOn ? 2 : 1);
         _detail.Text = $"{t.Name}（HP {t.Hp:N0}、魔防 {t.MagicDef}、等差 {Math.Max(0, LevelDiff(t))}、屬性 ×{t.Element:0.##}）\n"
                      + $"一下 {min:N0} ~ {max:N0}，平均 {avg:N0}（血量的 {avg / t.Hp * 100:0.#}%）\n"
                      + $"打死率：1 下 {Chance(1)}　2 下 {Chance(2)}　3 下 {Chance(3)}\n"
                      + $"每 {ms / 1000.0:0.##} 秒一次：每秒輸出 {avg * 1000 / ms:N0}、每分鐘 {avg * 60000 / ms:N0}（單隻）；每次 MP {mp:N0}"
-                     + (Read(_amplify) > 100 ? "（魔力激發加倍）" : "");
+                     + (AmplifyOn ? "（魔力激發加倍）" : "");
     }
 
     // ───────────── 輸入值保存 ─────────────
@@ -552,8 +579,11 @@ public sealed class MageBombForm : Form
         _int.Value = Clamp(_int, _inputs.Int);
         _charLevel.Value = Clamp(_charLevel, _inputs.CharLevel);
         _mastery.Value = Clamp(_mastery, _inputs.Mastery);
-        _crash.Value = Clamp(_crash, _inputs.Crash);
-        _amplify.Value = Clamp(_amplify, _inputs.Amplify);
+        _crash.Checked = _inputs.UseCrash;
+        _amplify.Checked = _inputs.UseAmplify;
+        _soulSword.Checked = _inputs.UseSoulSword;
+        _prayer.Checked = _inputs.UsePrayer;
+        _fireBook.Checked = _inputs.UseFireBook;
         _hits.Value = Clamp(_hits, _inputs.Hits);
         if (_inputs.Monsters.Count == 0)
         {
@@ -576,8 +606,11 @@ public sealed class MageBombForm : Form
         _inputs.Int = (int)Read(_int);
         _inputs.CharLevel = (int)Read(_charLevel);
         _inputs.Mastery = (int)Read(_mastery);
-        _inputs.Crash = (int)Read(_crash);
-        _inputs.Amplify = (int)Read(_amplify);
+        _inputs.UseCrash = _crash.Checked;
+        _inputs.UseAmplify = _amplify.Checked;
+        _inputs.UseSoulSword = _soulSword.Checked;
+        _inputs.UsePrayer = _prayer.Checked;
+        _inputs.UseFireBook = _fireBook.Checked;
         _inputs.Hits = (int)Read(_hits);
         _inputs.Monsters = ReadTargets().Select(x => new MageInputs.MonsterInput
         {
@@ -605,6 +638,14 @@ public sealed class MageBombForm : Form
         string text = n.Text.Replace(",", "").Trim();
         return (double)(decimal.TryParse(text, out decimal v) ? Math.Clamp(v, n.Minimum, n.Maximum) : n.Value);
     }
+
+    private static CheckBox NewCheck(string text) => new()
+    {
+        Text = text,
+        AutoSize = true,
+        BackColor = Color.Transparent,
+        Margin = new Padding(3, 3, 3, 1),
+    };
 
     private static NumericUpDown NewNumber(decimal min, decimal max) => new()
     {

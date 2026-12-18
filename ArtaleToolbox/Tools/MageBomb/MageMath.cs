@@ -6,9 +6,10 @@ public enum MageSkill { Blizzard, Meteor, Genesis }
 /// <summary>算傷害用的角色數值與加成。</summary>
 /// <param name="Mastery">熟練度（0–1），Artale 大招是 80%。</param>
 /// <param name="SkillAttack">技能攻擊力，例如暴風雪 30 等是 570。</param>
-/// <param name="Crash">魔防消除的傷害倍率（1.1 = 110%）。</param>
-/// <param name="Amplify">魔力激發的傷害倍率（1.5 = 150%），在扣完魔防之後才乘。</param>
-public sealed record MageStats(int Matk, int Int, double Mastery, int SkillAttack, double Crash, double Amplify);
+/// <param name="Crash">扣魔防前的傷害倍率：魔防消除 +10%、魂之劍 +20%，一起是 1.3。</param>
+/// <param name="Amplify">魔力激發的傷害倍率（1.5），在扣完魔防之後才乘。</param>
+/// <param name="IntBonus">每點智力增加的總傷（聖靈祈禱 0.025% = 0.00025、火之書 0.018%），最後才乘 (1 + 智力 × IntBonus)。</param>
+public sealed record MageStats(int Matk, int Int, double Mastery, int SkillAttack, double Crash, double Amplify, double IntBonus = 0);
 
 /// <summary>
 /// 法師大招的傷害與打死機率，算法照「Artale 大法 1 刀魔攻需求表」（philip.c.，Pilao 修改）：
@@ -93,7 +94,7 @@ public static class MageMath
         long One(double matkTerm)
         {
             double basic = (Math.Pow(s.Matk, 2) + matkTerm) / 300 + 0.5 * s.Int;
-            double d = (basic * s.SkillAttack / 100 * s.Crash * element - cut) * s.Amplify;
+            double d = (basic * s.SkillAttack / 100 * s.Crash * element - cut) * s.Amplify * (1 + s.Int * s.IntBonus);
             return Math.Max(1, (long)Math.Floor(d));
         }
         return (One(s.Matk * 1000.0 * 0.9 * s.Mastery), One(s.Matk * 1000.0));
@@ -137,23 +138,22 @@ public static class MageMath
     /// <summary>
     /// 最小傷害打 <paramref name="hits"/> 下就能打死（100% 打死）需要的魔攻。假設之後的 AP 都點智力，
     /// 魔攻和智力一起增加，所以智力 = 魔攻 − <paramref name="intGap"/>（原表固定 130，這裡用目前的魔攻 − 智力）。
-    /// 解一元二次方程式後再用實際的傷害公式（含捨去小數）往上補到真的打得死。屬性免疫或打不死時回傳 null。
+    /// 傷害隨魔攻遞增，用二分搜尋找最小的魔攻（含捨去小數與智力加成，和原表的一元二次解一致）。屬性免疫或打不死時回傳 null。
     /// </summary>
     public static int? RequiredMatk(MageStats s, long hp, int magicDef, int levelDiff, double element, int hits, int intGap)
     {
         if (element <= 0 || hits <= 0 || s.SkillAttack <= 0 || s.Amplify <= 0)
             return null;
-        // 每下最少要打的量（扣魔防、乘魔激之前），換成「基礎值」需要多少
-        double need = (hp / (hits * s.Amplify) + DefenseCut(magicDef, levelDiff)) / (s.SkillAttack / 100.0 * s.Crash * element);
-        // (M² + 900×熟練度×M)/300 + 0.5×(M − gap) = need  →  M² + (900×熟練度 + 150)M − 300×(need + 0.5×gap) = 0
-        double b = 900 * s.Mastery + 150, c = -300 * (need + 0.5 * intGap);
-        int m = Math.Max(1, (int)Math.Ceiling((-b + Math.Sqrt(b * b - 4 * c)) / 2));
-        for (int guard = 0; guard < 50; guard++, m++)
+        bool Kills(int m) => Damage(s with { Matk = m, Int = Math.Max(0, m - intGap) }, magicDef, levelDiff, element).Min * hits >= hp;
+        const int Limit = 99999;
+        if (!Kills(Limit))
+            return null;
+        int lo = 1, hi = Limit;
+        while (lo < hi)
         {
-            var (min, _) = Damage(s with { Matk = m, Int = Math.Max(0, m - intGap) }, magicDef, levelDiff, element);
-            if (min * hits >= hp)
-                return m;
+            int mid = lo + (hi - lo) / 2;
+            if (Kills(mid)) hi = mid; else lo = mid + 1;
         }
-        return null;
+        return lo;
     }
 }

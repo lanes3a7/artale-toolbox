@@ -140,6 +140,21 @@ internal static class SmokeTest
                     }
             }
         });
+        Check("mage buffs", () =>
+        {
+            // 主教：魔防消除＋魂之劍 1.3、沒有魔激、聖靈祈禱 總傷 + 智力 × 0.025%
+            var s = new Tools.MageBomb.MageStats(1279, 1149, 0.8, 670, 1.3, 1, 0.00025);
+            var (_, max) = Tools.MageBomb.MageMath.Damage(s, 600, 0, 1);
+            double basic = (1279.0 * 1279 + 1279 * 1000) / 300 + 0.5 * 1149;
+            long want = (long)Math.Floor((basic * 6.7 * 1.3 - 300) * (1 + 1149 * 0.00025));
+            if (Math.Abs(max - want) > 1)
+                throw new InvalidOperationException($"主教加成：最大 {max}，應該是 {want}");
+            // 需要魔攻要剛好是最小的那個（智力跟著魔攻加，加成也跟著變）
+            var need = Tools.MageBomb.MageMath.RequiredMatk(s, 150000, 600, 0, 1, 1, 130);
+            bool Kills(int m) => Tools.MageBomb.MageMath.Damage(s with { Matk = m, Int = m - 130 }, 600, 0, 1).Min >= 150000;
+            if (need is not int n || !Kills(n) || Kills(n - 1))
+                throw new InvalidOperationException($"主教需要魔攻 {need} 不是剛好打得死的最小值");
+        });
         Check("mage form", () =>
         {
             using var form = new Tools.MageBomb.MageBombForm();

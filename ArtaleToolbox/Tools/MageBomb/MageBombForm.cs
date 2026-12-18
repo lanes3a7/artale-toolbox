@@ -288,12 +288,12 @@ public sealed class MageBombForm : Form
 
     // ───────────── 怪物表 ─────────────
 
-    /// <summary>原表的一隻怪：名稱、HP、魔防、屬性標記照原表；DbName 是內建怪物資料裡的名稱，用來取等級（算等差）。</summary>
+    /// <summary>原表的一隻怪：名稱、HP、屬性標記照原表；DbName 是內建怪物資料裡的名稱，用來取等級（算等差）和魔防（MagicDef 是原表的值，對不到資料才用）。</summary>
     internal sealed record PresetMonster(string Name, long Hp, int MagicDef, string Tag, string? DbName);
 
     /// <summary>
-    /// 「帶入」按鈕的怪物清單，照「Artale 大法 1 刀魔攻需求表」的兩個分頁（名稱、HP、魔防、屬性都照原表，
-    /// 和內建怪物資料不一致的地方記在 TODO.md，之後確認再統一）。原表沒有等級，等級取自內建資料，對不到的填 0（不算等差）。
+    /// 「帶入」按鈕的怪物清單，照「Artale 大法 1 刀魔攻需求表」的兩個分頁：名稱、HP、屬性照原表，魔防、等級取自內建資料
+    /// （對不到的魔防用原表、等級填 0＝不算等差）。和內建怪物資料不一致的地方記在 TODO.md，之後確認再統一。
     /// </summary>
     internal static readonly (string Title, PresetMonster[] Monsters)[] Presets =
     {
@@ -395,8 +395,9 @@ public sealed class MageBombForm : Form
     {
         foreach (var p in monsters)
         {
-            int level = p.DbName is null ? 0 : MonsterDb.All.FirstOrDefault(x => x.Name == p.DbName)?.Level ?? 0;
-            AddRow(p.Name, level, p.Hp, p.MagicDef, null, p.Tag);
+            var db = p.DbName is null ? null : MonsterDb.All.FirstOrDefault(x => x.Name == p.DbName);
+            // 屬性照原表（Artale 改過的克制）；魔防用內建資料（原表新加坡、幽靈船一律暫填 600），沒有資料才用原表的
+            AddRow(p.Name, db?.Level ?? 0, p.Hp, db?.MagicDef ?? p.MagicDef, null, p.Tag);
         }
     }
 

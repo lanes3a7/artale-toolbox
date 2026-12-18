@@ -1,4 +1,5 @@
 using ArtaleToolbox.Common;
+using static ArtaleToolbox.Common.CalcUi;
 using ArtaleToolbox.Common.GameScan;
 using ArtaleToolbox.Platform;
 
@@ -7,9 +8,6 @@ namespace ArtaleToolbox.Tools.AccCalculator;
 /// <summary>命中率計算機：左邊選怪物（或自行輸入怪物等級、閃避），右邊輸入角色數值，即時顯示命中率。</summary>
 public sealed class AccCalculatorForm : Form
 {
-    private static readonly Color PageBack = Color.FromArgb(250, 238, 210);
-    private static readonly Color Muted = Color.FromArgb(150, 115, 80);
-
     private readonly AccInputs _inputs = AccInputs.Load();
 
     // 怪物
@@ -292,7 +290,6 @@ public sealed class AccCalculatorForm : Form
         return GameScanBar.Summarize(found, missing, hint);
     }
 
-
     // ───────────── 怪物 ─────────────
 
     private void FilterMonsters()
@@ -507,15 +504,7 @@ public sealed class AccCalculatorForm : Form
         Margin = new Padding(3, 3, 3, 3),
     };
 
-    private static Label NewLabel(string text) => new()
-    {
-        Text = text,
-        AutoSize = true,
-        ForeColor = Gfx.Ink,
-        BackColor = Color.Transparent,
-        Anchor = AnchorStyles.Left,
-        Margin = new Padding(3, 5, 10, 5),
-    };
+    private static Label NewLabel(string text) => CalcUi.NewLabel(text, right: 10);
 
     private static Label NewValue() => new()
     {
@@ -526,15 +515,5 @@ public sealed class AccCalculatorForm : Form
         Font = new Font("Microsoft JhengHei UI", 10, FontStyle.Bold),
         Anchor = AnchorStyles.Left,
         Margin = new Padding(3, 5, 3, 5),
-    };
-
-    private static Label NewTitle(string text, int top = 0) => new()
-    {
-        Text = text,
-        AutoSize = true,
-        ForeColor = Gfx.Brown,
-        BackColor = Color.Transparent,
-        Font = new Font("Microsoft JhengHei UI", 11, FontStyle.Bold),
-        Margin = new Padding(2, top, 2, 6),
     };
 }

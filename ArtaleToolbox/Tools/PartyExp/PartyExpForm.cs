@@ -1,4 +1,5 @@
 using ArtaleToolbox.Common;
+using static ArtaleToolbox.Common.CalcUi;
 using ArtaleToolbox.Platform;
 using ArtaleToolbox.Tools.AccCalculator;
 
@@ -10,9 +11,6 @@ namespace ArtaleToolbox.Tools.PartyExp;
 /// </summary>
 public sealed class PartyExpForm : Form
 {
-    private static readonly Color PageBack = Color.FromArgb(250, 238, 210);
-    private static readonly Color Muted = Color.FromArgb(150, 115, 80);
-    private static readonly Color Bad = Color.FromArgb(180, 40, 30);
     private static readonly Color Gain = Color.FromArgb(200, 90, 20);
     private const int MaxMembers = 6;
     private const int ScrollRate = 100, HotTimeRate = 200;
@@ -194,27 +192,7 @@ public sealed class PartyExpForm : Form
 
     private void SetupGrid()
     {
-        GridDoubleBuffer.Enable(_grid);
-        _grid.Dock = DockStyle.Fill;
-        _grid.Margin = new Padding(3, 6, 3, 0);
-        _grid.BackgroundColor = Color.FromArgb(255, 250, 238);
-        _grid.BorderStyle = BorderStyle.FixedSingle;
-        _grid.RowHeadersVisible = false;
-        _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-        _grid.AllowUserToResizeRows = false;
-        _grid.AllowUserToAddRows = false;
-        _grid.AllowUserToDeleteRows = false;
-        _grid.SelectionMode = DataGridViewSelectionMode.CellSelect;
-        _grid.EnableHeadersVisualStyles = false;
-        _grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(241, 219, 170);
-        _grid.ColumnHeadersDefaultCellStyle.ForeColor = Gfx.Ink;
-        _grid.ColumnHeadersDefaultCellStyle.Font = new Font("Microsoft JhengHei UI", 9, FontStyle.Bold);
-        _grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
-        _grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-        _grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(253, 222, 190);
-        _grid.DefaultCellStyle.SelectionForeColor = Gfx.Ink;
-        _grid.DefaultCellStyle.ForeColor = Gfx.Ink;
-        _grid.GridColor = Color.FromArgb(232, 214, 180);
+        StyleEditableGrid(_grid, userAddsRows: false);
         _grid.RowTemplate.Height = 30;
 
         void Add(DataGridViewColumn c, string header, int width, bool editable, bool right = true)
@@ -431,44 +409,7 @@ public sealed class PartyExpForm : Form
         return (double)(decimal.TryParse(text, out decimal v) ? Math.Clamp(v, n.Minimum, n.Maximum) : n.Value);
     }
 
-    private static NumericUpDown NewNumber(decimal min, decimal max) => new BlankAsZeroNumber
-    {
-        Minimum = min,
-        Maximum = max,
-        ThousandsSeparator = true,
-        TextAlign = HorizontalAlignment.Right,
-        Dock = DockStyle.Fill,
-        Margin = new Padding(3, 3, 8, 3),
-    };
+    private static NumericUpDown NewNumber(decimal min, decimal max) => CalcUi.NewNumber(min, max, thousands: true, blankAsZero: true);
 
-    private static Label NewLabel(string text) => new()
-    {
-        Text = text,
-        AutoSize = true,
-        ForeColor = Gfx.Ink,
-        BackColor = Color.Transparent,
-        Anchor = AnchorStyles.Left,
-        Margin = new Padding(3, 5, 6, 5),
-    };
-
-    private static Label NewHint(string text) => new()
-    {
-        Text = text,
-        AutoSize = true,
-        MaximumSize = new Size(270, 0),
-        ForeColor = Muted,
-        BackColor = Color.Transparent,
-        Font = new Font("Microsoft JhengHei UI", 8.5f),
-        Margin = new Padding(3, 2, 3, 4),
-    };
-
-    private static Label NewTitle(string text, int top = 0) => new()
-    {
-        Text = text,
-        AutoSize = true,
-        ForeColor = Gfx.Brown,
-        BackColor = Color.Transparent,
-        Font = new Font("Microsoft JhengHei UI", 11, FontStyle.Bold),
-        Margin = new Padding(2, top, 2, 6),
-    };
+    private static Label NewHint(string text) => CalcUi.NewHint(text, 270);
 }

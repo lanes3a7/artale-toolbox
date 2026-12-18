@@ -1,4 +1,5 @@
 using ArtaleToolbox.Common;
+using static ArtaleToolbox.Common.CalcUi;
 using ArtaleToolbox.Common.GameScan;
 using ArtaleToolbox.Platform;
 
@@ -11,11 +12,6 @@ namespace ArtaleToolbox.Tools.StatRatio;
 /// </summary>
 public sealed class StatRatioForm : Form
 {
-    private static readonly Color PageBack = Color.FromArgb(250, 238, 210);
-    private static readonly Color Muted = Color.FromArgb(150, 115, 80);
-    private static readonly Color Accent = Color.FromArgb(200, 85, 15);
-    private static readonly Color Bad = Color.FromArgb(180, 40, 30);
-
     private readonly StatRatioInputs _inputs = StatRatioInputs.Load();
 
     private readonly ComboBox _weapon = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill, Margin = new Padding(3, 3, 8, 3) };
@@ -311,45 +307,7 @@ public sealed class StatRatioForm : Form
         return (double)(decimal.TryParse(text, out decimal v) ? Math.Clamp(v, n.Minimum, n.Maximum) : n.Value);
     }
 
-    private static NumericUpDown NewNumber(decimal min, decimal max) => new()
-    {
-        Minimum = min,
-        Maximum = max,
-        TextAlign = HorizontalAlignment.Right,
-        Dock = DockStyle.Fill,
-        Margin = new Padding(3, 3, 8, 3),
-    };
-
-    private static Label NewLabel(string text) => new()
-    {
-        Text = text,
-        AutoSize = true,
-        ForeColor = Gfx.Ink,
-        BackColor = Color.Transparent,
-        Anchor = AnchorStyles.Left,
-        Margin = new Padding(3, 5, 6, 5),
-    };
-
-    private static Label NewHint(string text) => new()
-    {
-        Text = text,
-        AutoSize = true,
-        MaximumSize = new Size(310, 0),
-        ForeColor = Muted,
-        BackColor = Color.Transparent,
-        Font = new Font("Microsoft JhengHei UI", 9),
-        Margin = new Padding(3, 2, 3, 4),
-    };
-
-    private static Label NewTitle(string text, int top = 0) => new()
-    {
-        Text = text,
-        AutoSize = true,
-        ForeColor = Gfx.Brown,
-        BackColor = Color.Transparent,
-        Font = new Font("Microsoft JhengHei UI", 11, FontStyle.Bold),
-        Margin = new Padding(2, top, 2, 6),
-    };
+    private static Label NewHint(string text) => CalcUi.NewHint(text, 310, 9);
 
     /// <summary>比較區的一欄：攻擊力、主屬性、副屬性的增減，與算出來的新表攻。</summary>
     private sealed class ChangeFields

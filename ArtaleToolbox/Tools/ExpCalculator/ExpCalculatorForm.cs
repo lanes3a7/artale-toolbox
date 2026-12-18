@@ -1,5 +1,6 @@
 using System.Globalization;
 using ArtaleToolbox.Common;
+using static ArtaleToolbox.Common.CalcUi;
 using ArtaleToolbox.Common.GameScan;
 using ArtaleToolbox.Platform;
 using ArtaleToolbox.Tools.ExpTracker;
@@ -9,7 +10,6 @@ namespace ArtaleToolbox.Tools.ExpCalculator;
 /// <summary>經驗值計算機：輸入等級、目前經驗與練功效率，估算升級所需經驗、時間與次數。</summary>
 public sealed class ExpCalculatorForm : Form
 {
-    private static readonly Color PageBack = Color.FromArgb(250, 238, 210);
     private static readonly Color CurrentRow = Color.FromArgb(222, 235, 255);
     private static readonly Color TargetRow = Color.FromArgb(255, 228, 190);
     private static readonly Font BoldRowFont = new("Microsoft JhengHei UI", 10, FontStyle.Bold);

@@ -1,4 +1,5 @@
 using ArtaleToolbox.Common;
+using static ArtaleToolbox.Common.CalcUi;
 using ArtaleToolbox.Platform;
 using ArtaleToolbox.Tools.AccCalculator;
 
@@ -11,10 +12,6 @@ namespace ArtaleToolbox.Tools.Leveling;
 /// </summary>
 public sealed class LevelingForm : Form
 {
-    private static readonly Color PageBack = Color.FromArgb(250, 238, 210);
-    private static readonly Color Muted = Color.FromArgb(150, 115, 80);
-    private static readonly Color Accent = Color.FromArgb(200, 85, 15);
-    private static readonly Color Bad = Color.FromArgb(180, 40, 30);
     private const int SimTrials = 6000;
     private static readonly DataGridViewCellStyle BestCell = new()
     {
@@ -276,27 +273,7 @@ public sealed class LevelingForm : Form
 
     private void SetupGrid()
     {
-        GridDoubleBuffer.Enable(_grid);
-        _grid.Dock = DockStyle.Fill;
-        _grid.Margin = new Padding(3, 6, 3, 0);
-        _grid.BackgroundColor = Color.FromArgb(255, 250, 238);
-        _grid.BorderStyle = BorderStyle.FixedSingle;
-        _grid.RowHeadersVisible = false;
-        _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill; // 欄寬依比例填滿，不用左右捲動
-        _grid.AllowUserToResizeRows = false;
-        _grid.AllowUserToAddRows = true;
-        _grid.AllowUserToDeleteRows = true;
-        _grid.SelectionMode = DataGridViewSelectionMode.CellSelect;
-        _grid.EnableHeadersVisualStyles = false;
-        _grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(241, 219, 170);
-        _grid.ColumnHeadersDefaultCellStyle.ForeColor = Gfx.Ink;
-        _grid.ColumnHeadersDefaultCellStyle.Font = new Font("Microsoft JhengHei UI", 9, FontStyle.Bold);
-        _grid.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.True;
-        _grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-        _grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(253, 222, 190);
-        _grid.DefaultCellStyle.SelectionForeColor = Gfx.Ink;
-        _grid.DefaultCellStyle.ForeColor = Gfx.Ink;
-        _grid.GridColor = Color.FromArgb(232, 214, 180);
+        StyleEditableGrid(_grid, userAddsRows: true);
 
         void Col(string header, int width, bool editable, bool right = true)
         {
@@ -680,47 +657,7 @@ public sealed class LevelingForm : Form
         return (double)(decimal.TryParse(text, out decimal v) ? Math.Clamp(v, n.Minimum, n.Maximum) : n.Value);
     }
 
-    private static NumericUpDown NewNumber(decimal min, decimal max, int decimals = 0, decimal step = 1) => new()
-    {
-        Minimum = min,
-        Maximum = max,
-        DecimalPlaces = decimals,
-        Increment = step,
-        TextAlign = HorizontalAlignment.Right,
-        Dock = DockStyle.Fill,
-        Margin = new Padding(3, 3, 8, 3),
-    };
-
-    private static Label NewLabel(string text) => new()
-    {
-        Text = text,
-        AutoSize = true,
-        ForeColor = Gfx.Ink,
-        BackColor = Color.Transparent,
-        Anchor = AnchorStyles.Left,
-        Margin = new Padding(3, 5, 6, 5),
-    };
-
-    private static Label NewHint(string text) => new()
-    {
-        Text = text,
-        AutoSize = true,
-        MaximumSize = new Size(800, 0),
-        ForeColor = Muted,
-        BackColor = Color.Transparent,
-        Font = new Font("Microsoft JhengHei UI", 9),
-        Margin = new Padding(3, 2, 3, 4),
-    };
-
-    private static Label NewTitle(string text, int top = 0) => new()
-    {
-        Text = text,
-        AutoSize = true,
-        ForeColor = Gfx.Brown,
-        BackColor = Color.Transparent,
-        Font = new Font("Microsoft JhengHei UI", 11, FontStyle.Bold),
-        Margin = new Padding(2, top, 2, 6),
-    };
+    private static Label NewHint(string text) => CalcUi.NewHint(text, 800, 9);
 
     /// <summary>一招技能的輸入欄位。</summary>
     private sealed class SkillFields

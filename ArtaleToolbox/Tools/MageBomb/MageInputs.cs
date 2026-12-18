@@ -39,9 +39,6 @@ public sealed class MageInputs
 
         /// <summary>自己改過的屬性倍率；null 表示依怪物資料自動判斷。</summary>
         public double? Element { get; set; }
-
-        /// <summary>原表的屬性標記（「帶入」的怪）；null 表示依內建怪物資料判斷屬性。</summary>
-        public string? Tag { get; set; }
     }
 
     private static readonly string FilePath = JsonFile.AppDataPath("ArtaleToolbox", "mage-bomb.json");

@@ -186,13 +186,13 @@ public sealed class MageBombForm : Form
         body.Controls.Add(bar);
 
         var line2 = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Color.Transparent, Margin = new Padding(0) };
-        foreach (var (title, monsters) in Presets)
+        foreach (var (title, names) in Presets)
         {
             var b = new Button { Text = $"帶入{title}", AutoSize = true, Margin = new Padding(3, 2, 8, 2) };
-            b.Click += (_, _) => LoadPreset(title, monsters);
+            b.Click += (_, _) => LoadPreset(title, names);
             line2.Controls.Add(b);
         }
-        var legend = NewHint("需要魔攻：黃＝已達成、綠＝差 50 AP 內、紅＝差得遠。倍率空白會依屬性自動判斷（帶入的怪照原表標記）。");
+        var legend = NewHint("需要魔攻：黃＝已達成、綠＝差 50 AP 內、紅＝差得遠。倍率空白會依怪物屬性自動判斷。");
         legend.Margin = new Padding(6, 7, 3, 4);
         line2.Controls.Add(legend);
         body.Controls.Add(line2);
@@ -288,53 +288,21 @@ public sealed class MageBombForm : Form
 
     // ───────────── 怪物表 ─────────────
 
-    /// <summary>原表的一隻怪：屬性標記照原表；DbName 是內建怪物資料裡的名稱，顯示的名稱、等級（算等差）、HP、魔防都用內建資料（Name、Hp、MagicDef 是原表的值，對不到資料才用）。</summary>
-    internal sealed record PresetMonster(string Name, long Hp, int MagicDef, string Tag, string? DbName);
-
     /// <summary>
-    /// 「帶入」按鈕的怪物清單，照「Artale 大法 1 刀魔攻需求表」的兩個分頁：屬性照原表，名稱、HP、魔防、等級取自內建資料
-    /// （對不到的用原表的 HP、魔防，等級填 0＝不算等差）。內建資料的屬性已改成和原表一致。
+    /// 「帶入」按鈕的怪物清單，取自「Artale 大法 1 刀魔攻需求表」的兩個分頁；數值都用內建怪物資料
+    /// （內建資料的屬性、困拉黑球、魔精靈已照原表補齊；原表「禁止標誌」＝標示牌、「測速牌」＝限速牌）。
     /// </summary>
-    internal static readonly (string Title, PresetMonster[] Monsters)[] Presets =
+    internal static readonly (string Title, string[] Names)[] Presets =
     {
-        ("神木村＋神殿", new PresetMonster[]
+        ("神木村＋神殿", new[]
         {
-            new("赤翼龍", 53000, 550, "火", "赤翼龍"),
-            new("藍翼龍", 57000, 570, "冰", "藍翼龍"),
-            new("短刃龍戰士", 56000, 500, "", "短刃龍戰士"),
-            new("雙刀龍戰士", 67000, 500, "", "雙刀龍戰士"),
-            new("洞穴幼年龍", 68000, 680, "", "洞穴幼年龍"),
-            new("幼龍保護者", 80000, 600, "", "幼龍保護者"),
-            new("洞穴化石龍", 80000, 700, "死", "化石龍"),
-            new("化石龍長老", 85000, 710, "死", "化石龍長老"),
-            new("雪女", 78500, 580, "死", "雪女"),
-            new("魔精靈", 95000, 500, "死", "魔精靈"),
-            new("困拉黑球", 78000, 500, "弱火冰", "困拉黑球"),
-            new("悔恨神官", 79000, 800, "冰", "悔恨的神官"),
-            new("悔恨守護兵", 90000, 570, "冰", "悔恨的守護兵"),
-            new("悔恨守護隊長", 99000, 590, "冰", "悔恨的守護隊長"),
-            new("忘卻神官", 123000, 910, "強火", "忘卻的神官"),
-            new("忘卻守護兵", 133000, 630, "強火", "忘卻的守護兵"),
-            new("忘卻守護隊長", 141000, 680, "強火", "忘卻的守護隊長"),
+            "赤翼龍", "藍翼龍", "短刃龍戰士", "雙刀龍戰士", "洞穴幼年龍", "幼龍保護者", "化石龍", "化石龍長老", "雪女", "魔精靈", "困拉黑球", "悔恨的神官", "悔恨的守護兵",
+            "悔恨的守護隊長", "忘卻的神官", "忘卻的守護兵", "忘卻的守護隊長",
         }),
-        ("新加坡＋幽靈船", new PresetMonster[]
+        ("新加坡＋幽靈船", new[]
         {
-            new("遠古妖精(紫)", 75000, 600, "", "遠古妖精"),
-            new("變身垃圾桶", 108000, 600, "", "變身垃圾桶"),
-            new("不明飛天物", 110000, 600, "", "不明飛天物"),
-            new("禁止標誌", 115000, 600, "", "標示牌"),
-            new("測速牌", 120000, 600, "", "限速牌"),
-            new("異形滅火器", 125000, 600, "", "異型滅火器"),
-            new("藍色大貨車", 131580, 600, "", "藍色大貨車"),
-            new("維壯", 173140, 600, "", "維壯"),
-            new("史萊奇", 178340, 600, "", "史萊奇"),
-            new("蒙特雷瑟", 180930, 600, "", "蒙特雷瑟"),
-            new("石化戰士", 183530, 600, "", "石化戰士"),
-            new("杜庫", 188730, 600, "", "杜庫"),
-            new("幽靈漁夫", 141970, 600, "", "幽靈漁夫"),
-            new("幽靈船夫", 144560, 600, "冰", "幽靈船夫"),
-            new("幽靈清潔工", 149760, 600, "死", "幽靈清潔工"),
-            new("幽靈船員", 152360, 600, "", "幽靈船員"),
+            "遠古妖精", "變身垃圾桶", "不明飛天物", "標示牌", "限速牌", "異型滅火器", "藍色大貨車", "維壯", "史萊奇", "蒙特雷瑟", "石化戰士", "杜庫", "幽靈漁夫", "幽靈船夫",
+            "幽靈清潔工", "幽靈船員",
         }),
     };
 
@@ -348,12 +316,10 @@ public sealed class MageBombForm : Form
 
     private MageSkill CurrentSkill => Jobs[CurrentJob].Skill;
 
-    /// <param name="tag">原表的屬性標記（火、冰、死、弱火冰、強火、空字串）；null 表示依內建怪物資料判斷。</param>
-    private void AddRow(string name, int level, long hp, int magicDef, double? element, string? tag = null)
+    private void AddRow(string name, int level, long hp, int magicDef, double? element)
     {
         int i = _grid.Rows.Add(name, level, hp, magicDef, "", element?.ToString("0.##") ?? "");
         _grid.Rows[i].Cells[ColElem].Tag = element is not null; // true = 自己改過的倍率
-        _grid.Rows[i].Cells[ColElemText].Tag = tag;
         FillElement(_grid.Rows[i]);
     }
 
@@ -378,27 +344,24 @@ public sealed class MageBombForm : Form
         Recalculate();
     }
 
-    private void LoadPreset(string title, PresetMonster[] monsters)
+    private void LoadPreset(string title, string[] names)
     {
         _grid.EndEdit();
-        if (ReadTargets().Count > 0 && MessageBox.Show(this, $"表格會換成「{title}」的 {monsters.Length} 隻怪，目前的怪會被移除。要繼續嗎？",
+        if (ReadTargets().Count > 0 && MessageBox.Show(this, $"表格會換成「{title}」的 {names.Length} 隻怪，目前的怪會被移除。要繼續嗎？",
                 $"帶入{title}", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
             return;
         _loading = true;
         _grid.Rows.Clear();
-        AddPreset(monsters);
+        AddPreset(names);
         _loading = false;
         Recalculate();
     }
 
-    private void AddPreset(PresetMonster[] monsters)
+    private void AddPreset(string[] names)
     {
-        foreach (var p in monsters)
-        {
-            var db = p.DbName is null ? null : MonsterDb.All.FirstOrDefault(x => x.Name == p.DbName);
-            // 屬性照原表（Artale 改過的克制）；HP、魔防用內建資料（原表新加坡、幽靈船魔防一律暫填 600），沒有資料才用原表的
-            AddRow(db?.Name ?? p.Name, db?.Level ?? 0, db?.Hp ?? p.Hp, db?.MagicDef ?? p.MagicDef, null, p.Tag);
-        }
+        foreach (var name in names)
+            if (MonsterDb.All.FirstOrDefault(x => x.Name == name) is { } m)
+                AddRow(m.Name, m.Level, m.Hp, m.MagicDef ?? 0, null);
     }
 
     private void RemoveSelected()
@@ -417,7 +380,6 @@ public sealed class MageBombForm : Form
             // 清空＝回到自動判斷；填了數字＝自己指定
             row.Cells[ColElem].Tag = !string.IsNullOrWhiteSpace(Convert.ToString(row.Cells[ColElem].Value));
         if (e.ColumnIndex == ColName)
-            row.Cells[ColElemText].Tag = null; // 改了名稱就改用內建怪物資料判斷屬性
         if (e.ColumnIndex is ColName or ColElem)
             FillElement(row);
         if (e.ColumnIndex <= ColElem)
@@ -430,13 +392,11 @@ public sealed class MageBombForm : Form
         bool was = _loading;
         _loading = true;
         string name = Convert.ToString(row.Cells[ColName].Value)?.Trim() ?? "";
-        var tag = row.Cells[ColElemText].Tag as string;
-        var m = tag is null ? MonsterDb.All.FirstOrDefault(x => x.Name == name) : null;
-        row.Cells[ColElemText].Value = tag is not null ? (tag.Length == 0 ? "—" : "表：" + tag) : m is null ? "" : ElementText(m);
+        var m = MonsterDb.All.FirstOrDefault(x => x.Name == name);
+        row.Cells[ColElemText].Value = m is null ? "" : ElementText(m);
         if (row.Cells[ColElem].Tag is not true)
         {
-            double rate = tag is not null ? MageMath.SheetElementRate(CurrentSkill, tag)
-                : m is null ? 1 : MageMath.ElementRate(CurrentSkill, m.Weak, m.Strong, m.Immune);
+            double rate = m is null ? 1 : MageMath.ElementRate(CurrentSkill, m.Weak, m.Strong, m.Immune);
             row.Cells[ColElem].Value = rate.ToString("0.##");
             row.Cells[ColElem].Style.ForeColor = Muted; // 灰字＝自動
         }
@@ -588,12 +548,12 @@ public sealed class MageBombForm : Form
         _hits.Value = Clamp(_hits, _inputs.Hits);
         if (_inputs.Monsters.Count == 0)
         {
-            AddPreset(Presets[0].Monsters);
+            AddPreset(Presets[0].Names);
         }
         else
         {
             foreach (var m in _inputs.Monsters)
-                AddRow(m.Name, m.Level, m.Hp, m.MagicDef, m.Element, m.Tag);
+                AddRow(m.Name, m.Level, m.Hp, m.MagicDef, m.Element);
         }
         _loading = false;
     }
@@ -620,7 +580,6 @@ public sealed class MageBombForm : Form
             Hp = x.Target.Hp,
             MagicDef = x.Target.MagicDef,
             Element = x.Row.Cells[ColElem].Tag is true ? x.Target.Element : null,
-            Tag = x.Row.Cells[ColElemText].Tag as string,
         }).ToList();
         _inputs.Save();
     }

@@ -68,22 +68,6 @@ public static class MageMath
         return Has(immune) ? 0 : Has(strong) ? 0.5 : Has(weak) ? 1.5 : 1;
     }
 
-    /// <summary>
-    /// 原表的屬性標記換成倍率（照原表公式）：標記是怪物本身的屬性。
-    /// 暴風雪：冰 ×0.5；火、強火、弱…冰 ×1.5。火流星：強火 ×1；火 ×0.5；冰、弱…火 ×1.5。
-    /// 天怒原表沒有算，這裡把「死」（不死系）當成弱聖 ×1.5。
-    /// </summary>
-    public static double SheetElementRate(MageSkill s, string tag)
-    {
-        bool weakTo(string e) => tag.StartsWith('弱') && tag.Contains(e);
-        return s switch
-        {
-            MageSkill.Blizzard => tag.StartsWith('冰') ? 0.5 : tag.StartsWith("強火") || tag.StartsWith('火') || weakTo("冰") ? 1.5 : 1,
-            MageSkill.Meteor => tag.StartsWith("強火") ? 1 : tag.StartsWith('火') ? 0.5 : tag.StartsWith('冰') || weakTo("火") ? 1.5 : 1,
-            _ => tag.StartsWith('死') ? 1.5 : 1,
-        };
-    }
-
     /// <summary>魔防造成的減傷：魔防 × 0.5 ×（1 + 1% × 怪物比角色高的等級）。</summary>
     public static double DefenseCut(int magicDef, int levelDiff) => magicDef * 0.5 * (1 + 0.01 * Math.Max(0, levelDiff));
 

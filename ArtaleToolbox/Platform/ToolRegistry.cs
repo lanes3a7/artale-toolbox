@@ -4,6 +4,7 @@ using ArtaleToolbox.Tools.ExpCalculator;
 using ArtaleToolbox.Tools.ExpTracker;
 using ArtaleToolbox.Tools.Leveling;
 using ArtaleToolbox.Tools.MageBomb;
+using ArtaleToolbox.Tools.PartyExp;
 using ArtaleToolbox.Tools.RespawnTimer;
 using ArtaleToolbox.Tools.StatRatio;
 
@@ -22,5 +23,6 @@ public static class ToolRegistry
         new LevelingTool(),
         new StatRatioTool(),
         new MageBombTool(),
+        new PartyExpTool(),
     };
 }

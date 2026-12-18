@@ -14,7 +14,6 @@ public sealed class MageInputs
     public int Matk { get; set; } = 1279;
     public int Int { get; set; } = 1149;
     public int CharLevel { get; set; } = 120;
-    public int Mastery { get; set; } = 80;
 
     /// <summary>魔防消除（+10%）、魔力激發（×1.5）有沒有開。</summary>
     public bool UseCrash { get; set; } = true;

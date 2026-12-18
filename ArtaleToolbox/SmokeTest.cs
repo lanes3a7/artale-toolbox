@@ -71,8 +71,12 @@ internal static class SmokeTest
         void ShowAndSnap(Form form, string name)
         {
             using var _ = UiContext();
+            void Mark(string step) => File.AppendAllText(Path.Combine(outDir, "progress.log"), $"  {name}: {step}{Environment.NewLine}");
+            Mark("show");
             form.Show();
+            Mark("pump");
             Pump(2500);
+            Mark("snap");
             Snap(form, name);
         }
 
@@ -116,7 +120,7 @@ internal static class SmokeTest
             // 原表「神木+神殿」分頁（1 下打死、智力 = 魔攻 − 130、等差 0）：暴風雪 LV10/20/30、火流星 LV10/20/30
             var s = new Tools.MageBomb.MageStats(1279, 1149, 0.8, 570, 1.1, 1.5);
             var db = Tools.AccCalculator.MonsterDb.All;
-            var noDb = Tools.MageBomb.MageBombForm.Presets.SelectMany(x => x.Names).Where(n => db.All(m => m.Name != n)).ToList();
+            var noDb = Tools.MageBomb.MageBombForm.CommonMonsters.Where(n => db.All(m => m.Name != n)).ToList();
             if (noDb.Count > 0)
                 throw new InvalidOperationException("帶入怪對不到內建怪物資料：" + string.Join(",", noDb));
             // 用內建資料（HP、魔防、照原表補過的屬性）算，要和原表一致
@@ -156,6 +160,25 @@ internal static class SmokeTest
             bool Kills(int m) => Tools.MageBomb.MageMath.Damage(s with { Matk = m, Int = m - 130 }, 600, 0, 1).Min >= 150000;
             if (need is not int n || !Kills(n) || Kills(n - 1))
                 throw new InvalidOperationException($"主教需要魔攻 {need} 不是剛好打得死的最小值");
+        });
+        Check("party exp vs sheet", () =>
+        {
+            // 光哥 artale 工具「吸趴」：怪物 4000 經驗；帶練者 173 等祈禱 50%，隊員 108 等活動 150% + hot time 200% + 祈禱 50%
+            // 表上 帶練者 3755＋375、隊員 6149＋614
+            var split = Tools.PartyExp.PartyExpMath.Split(4000, new[]
+            {
+                new Tools.PartyExp.PartyShare(173, 0.5, true),
+                new Tools.PartyExp.PartyShare(108, 4.0, true),
+                new Tools.PartyExp.PartyShare(30, 1.0, false), // 等級太低，不分經驗、不算人數
+            });
+            if (split[0] != (3755, 375) || split[1] != (6149, 614) || split[2] != (0, 0))
+                throw new InvalidOperationException($"組隊分經驗：{string.Join(" / ", split)}");
+            // 只有一個人：怪物經驗 × (1 + 加倍)，祈禱照填的 50%（原表固定 25%）
+            var solo = Tools.PartyExp.PartyExpMath.Split(4000, new[] { new Tools.PartyExp.PartyShare(173, 0.5, true) });
+            if (solo[0] != (6000, 0))
+                throw new InvalidOperationException($"一個人：{solo[0]}");
+            if (!Tools.PartyExp.PartyExpMath.IsEffective(95, 100) || Tools.PartyExp.PartyExpMath.IsEffective(94, 100))
+                throw new InvalidOperationException("有效隊員要是等級 ≥ 怪物等級 − 5");
         });
         Check("mage form", () =>
         {

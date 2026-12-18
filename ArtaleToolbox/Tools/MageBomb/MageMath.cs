@@ -25,6 +25,9 @@ public static class MageMath
 {
     public const int MaxSkillLevel = 30;
 
+    /// <summary>熟練度：Artale 大招固定 80%。</summary>
+    public const double Mastery = 0.8;
+
     public static string Name(MageSkill s) => s switch
     {
         MageSkill.Blizzard => "暴風雪",

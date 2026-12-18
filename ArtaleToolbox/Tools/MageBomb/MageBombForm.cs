@@ -27,10 +27,9 @@ public sealed class MageBombForm : Form
     private readonly NumericUpDown _matk = NewNumber(1, 9999);
     private readonly NumericUpDown _int = NewNumber(0, 9999);
     private readonly NumericUpDown _charLevel = NewNumber(1, 250);
-    private readonly NumericUpDown _mastery = NewNumber(10, 100);
     private readonly CheckBox _crash = NewCheck("魔防消除（傷害 +10%）");
     private readonly CheckBox _amplify = NewCheck("魔力激發（扣完魔防後 ×1.5）");
-    private readonly CheckBox _soulSword = NewCheck("魂之劍（傷害 +20%，和魔防消除一起 +30%）");
+    private readonly CheckBox _soulSword = NewCheck("魂之劍（傷害 +20%）");
     private readonly CheckBox _prayer = NewCheck("聖靈祈禱（總傷 + 智力 × 0.025%）");
     private readonly CheckBox _fireBook = NewCheck("火之書（總傷 + 智力 × 0.018%）");
     private readonly NumericUpDown _hits = NewNumber(1, 10);
@@ -105,7 +104,7 @@ public sealed class MageBombForm : Form
 
         foreach (var c in new[] { _crash, _amplify, _soulSword, _prayer, _fireBook })
             c.CheckedChanged += (_, _) => Recalculate();
-        foreach (var n in new[] { _skillLevel, _matk, _int, _charLevel, _mastery, _hits })
+        foreach (var n in new[] { _skillLevel, _matk, _int, _charLevel, _hits })
         {
             n.ValueChanged += (_, _) => Recalculate();
             n.TextChanged += (_, _) => Recalculate();
@@ -139,9 +138,8 @@ public sealed class MageBombForm : Form
         Pair("魔攻", _matk);
         Pair("智力", _int);
         Pair("角色等級", _charLevel);
-        Pair("熟練度 %", _mastery);
         Span(NewHint("魔攻、智力照抄能力值視窗的總值。算需要多少魔攻時，假設之後的 AP 都點智力（魔攻和智力一起加），"
-                     + "所以用「魔攻 − 智力」的差距估算智力。熟練度 Artale 大招是 80%。怪物比你高幾級，魔防就多算幾 %。"));
+                     + "所以用「魔攻 − 智力」的差距估算智力。怪物比你高幾級，魔防就多算幾 %。"));
         Span(NewTitle("加成", top: 8));
         Span(_crash);
         Span(_amplify);
@@ -149,7 +147,7 @@ public sealed class MageBombForm : Form
         Span(_prayer);
         Span(_fireBook);
         Span(NewHint("魔防消除、魂之劍算成扣魔防前的傷害倍率，魔力激發在扣完魔防之後才乘（同原表）；"
-                     + "聖靈祈禱、火之書最後乘在總傷上。主教沒有魔力激發。"));
+                     + "魂之劍和魔防消除一起是 +30%。聖靈祈禱、火之書最後乘在總傷上。主教沒有魔力激發。"));
         Span(NewTitle("目標", top: 8));
         Pair("幾下打死", _hits);
         Span(NewHint("表格的「需要魔攻」是最低傷害也能在這幾下內打死（100% 打死）的魔攻。"));
@@ -186,12 +184,9 @@ public sealed class MageBombForm : Form
         body.Controls.Add(bar);
 
         var line2 = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Color.Transparent, Margin = new Padding(0) };
-        foreach (var (title, names) in Presets)
-        {
-            var b = new Button { Text = $"帶入{title}", AutoSize = true, Margin = new Padding(3, 2, 8, 2) };
-            b.Click += (_, _) => LoadPreset(title, names);
-            line2.Controls.Add(b);
-        }
+        var preset = new Button { Text = "帶入常見怪物", AutoSize = true, Margin = new Padding(3, 2, 8, 2) };
+        preset.Click += (_, _) => LoadPreset("常見怪物", CommonMonsters);
+        line2.Controls.Add(preset);
         var legend = NewHint("需要魔攻：黃＝已達成、綠＝差 50 AP 內、紅＝差得遠。倍率空白會依怪物屬性自動判斷。");
         legend.Margin = new Padding(6, 7, 3, 4);
         line2.Controls.Add(legend);
@@ -209,7 +204,7 @@ public sealed class MageBombForm : Form
             Font = new Font("Microsoft JhengHei UI", 8.5f),
             Margin = new Padding(3, 8, 3, 0),
             Text = "計算方式（同「Artale 大法 1 刀魔攻需求表」）：一下 = ((魔攻² + 魔攻×1000)/300 + 0.5×智力) × 技能攻擊力% × 魔防消除（+10%，主教魂之劍再 +20%）× 屬性 "
-                 + "− 魔防×0.5×(1 + 1%×等差)，再 × 魔力激發 × (1 + 智力×聖靈祈禱／火之書%)；最小傷害把魔攻×1000 換成 魔攻×1000×0.9×熟練度。"
+                 + "− 魔防×0.5×(1 + 1%×等差)，再 × 魔力激發 × (1 + 智力×聖靈祈禱／火之書%)；最小傷害把魔攻×1000 換成 魔攻×1000×0.9×熟練度（Artale 大招固定 80%）。"
                  + "傷害在最小到最大之間平均分布，幾下打死的機率用卷積精確計算。沒有計算命中率。"
                  + "魔防消除當成傷害倍率、魔力激發在扣魔防之後才乘，是原表的假設，還沒實測驗證。",
         });
@@ -289,21 +284,15 @@ public sealed class MageBombForm : Form
     // ───────────── 怪物表 ─────────────
 
     /// <summary>
-    /// 「帶入」按鈕的怪物清單，取自「Artale 大法 1 刀魔攻需求表」的兩個分頁；數值都用內建怪物資料
+    /// 「帶入常見怪物」的清單：「Artale 大法 1 刀魔攻需求表」兩個分頁的怪（神木村＋神殿、新加坡＋幽靈船）；數值都用內建怪物資料
     /// （內建資料的屬性、困拉黑球、魔精靈已照原表補齊；原表「禁止標誌」＝標示牌、「測速牌」＝限速牌）。
     /// </summary>
-    internal static readonly (string Title, string[] Names)[] Presets =
+    internal static readonly string[] CommonMonsters =
     {
-        ("神木村＋神殿", new[]
-        {
-            "赤翼龍", "藍翼龍", "短刃龍戰士", "雙刀龍戰士", "洞穴幼年龍", "幼龍保護者", "化石龍", "化石龍長老", "雪女", "魔精靈", "困拉黑球", "悔恨的神官", "悔恨的守護兵",
-            "悔恨的守護隊長", "忘卻的神官", "忘卻的守護兵", "忘卻的守護隊長",
-        }),
-        ("新加坡＋幽靈船", new[]
-        {
-            "遠古妖精", "變身垃圾桶", "不明飛天物", "標示牌", "限速牌", "異型滅火器", "藍色大貨車", "維壯", "史萊奇", "蒙特雷瑟", "石化戰士", "杜庫", "幽靈漁夫", "幽靈船夫",
-            "幽靈清潔工", "幽靈船員",
-        }),
+        "赤翼龍", "藍翼龍", "短刃龍戰士", "雙刀龍戰士", "洞穴幼年龍", "幼龍保護者", "化石龍", "化石龍長老", "雪女", "魔精靈", "困拉黑球", "悔恨的神官", "悔恨的守護兵",
+        "悔恨的守護隊長", "忘卻的神官", "忘卻的守護兵", "忘卻的守護隊長",
+        "遠古妖精", "變身垃圾桶", "不明飛天物", "標示牌", "限速牌", "異型滅火器", "藍色大貨車", "維壯", "史萊奇", "蒙特雷瑟", "石化戰士", "杜庫", "幽靈漁夫", "幽靈船夫",
+        "幽靈清潔工", "幽靈船員",
     };
 
     /// <summary>職業與它的大招：烈焰巫師和火毒一樣用火流星。</summary>
@@ -464,7 +453,7 @@ public sealed class MageBombForm : Form
     {
         double crash = 1 + (_crash.Checked ? 0.1 : 0) + (IsBishop && _soulSword.Checked ? 0.2 : 0);
         double intBonus = IsBishop && _prayer.Checked ? 0.025 / 100 : IsFlame && _fireBook.Checked ? 0.018 / 100 : 0;
-        return new((int)Read(_matk), (int)Read(_int), Read(_mastery) / 100, MageMath.SkillAttack(CurrentSkill, skillLevel),
+        return new((int)Read(_matk), (int)Read(_int), MageMath.Mastery, MageMath.SkillAttack(CurrentSkill, skillLevel),
             crash, AmplifyOn ? 1.5 : 1, intBonus);
     }
 
@@ -539,7 +528,6 @@ public sealed class MageBombForm : Form
         _matk.Value = Clamp(_matk, _inputs.Matk);
         _int.Value = Clamp(_int, _inputs.Int);
         _charLevel.Value = Clamp(_charLevel, _inputs.CharLevel);
-        _mastery.Value = Clamp(_mastery, _inputs.Mastery);
         _crash.Checked = _inputs.UseCrash;
         _amplify.Checked = _inputs.UseAmplify;
         _soulSword.Checked = _inputs.UseSoulSword;
@@ -548,7 +536,7 @@ public sealed class MageBombForm : Form
         _hits.Value = Clamp(_hits, _inputs.Hits);
         if (_inputs.Monsters.Count == 0)
         {
-            AddPreset(Presets[0].Names);
+            AddPreset(CommonMonsters);
         }
         else
         {
@@ -566,7 +554,6 @@ public sealed class MageBombForm : Form
         _inputs.Matk = (int)Read(_matk);
         _inputs.Int = (int)Read(_int);
         _inputs.CharLevel = (int)Read(_charLevel);
-        _inputs.Mastery = (int)Read(_mastery);
         _inputs.UseCrash = _crash.Checked;
         _inputs.UseAmplify = _amplify.Checked;
         _inputs.UseSoulSword = _soulSword.Checked;

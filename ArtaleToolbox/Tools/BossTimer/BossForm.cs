@@ -146,7 +146,7 @@ public sealed class BossForm : FloatingToolForm
             return;
         _announced[index] = (start, cycle);
         if (slot.Voice)
-            VoiceAnnouncer.Speak($"{Math.Ceiling(remaining):0}秒後{slot.Name}");
+            VoiceAnnouncer.Speak($"{Math.Ceiling(remaining):0}秒後{slot.SpokenName}");
     }
 
     /// <summary>秒數顯示成 m:ss，超過一小時顯示 h:mm:ss。</summary>

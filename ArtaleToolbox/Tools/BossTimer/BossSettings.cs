@@ -13,10 +13,30 @@ public sealed class BossSlot
     /// <summary>自動循環：時間到後自動從頭再倒數，不用再按重置鍵（固定間隔施放的技能）。</summary>
     public bool Loop { get; set; }
 
-    /// <summary>語音提醒：轉紅時唸出「X秒後名稱」。預設關閉，每個倒數器各自勾選。</summary>
+    /// <summary>語音提醒：轉紅時唸出「X秒後名稱」（括號裡的不唸，見 <see cref="SpokenName"/>）。預設關閉，每個倒數器各自勾選。</summary>
     public bool Voice { get; set; }
 
     public BossSlot Clone() => (BossSlot)MemberwiseClone();
+
+    /// <summary>語音唸的名稱：括號（半形 () 或全形 （））裡的內容不唸，例如「黑鎖(F1)」只唸「黑鎖」。</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string SpokenName => Spoken(Name);
+
+    internal static string Spoken(string name)
+    {
+        string s = name;
+        // 由內往外拿掉成對的括號（可以有巢狀），沒關上的括號從那裡到結尾都不唸
+        for (string prev = ""; prev != s;)
+        {
+            prev = s;
+            s = Paren.Replace(s, "");
+        }
+        int open = s.IndexOfAny(new[] { '(', '（' });
+        if (open >= 0) s = s[..open];
+        return s.Replace(")", "").Replace("）", "").Trim();
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex Paren = new(@"[(（][^()（）]*[)）]");
 }
 
 /// <summary>一組有名稱的倒數器設定（例如一隻 BOSS）：1～10 個倒數器的啟用狀態、名稱、秒數、自動循環、語音，以及剩幾秒轉紅。</summary>

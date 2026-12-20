@@ -344,6 +344,9 @@ internal static class SmokeTest
             if (full.Keys.Count != BossSettings.MaxSlots || full.Keys[9] != (Keys.Control | Keys.D0))
                 throw new InvalidOperationException("重置鍵應固定 10 個，第 10 個是 Ctrl+0");
             ShowAndSnap(new BossSettingsForm(full), "dlg-boss-full");
+            foreach (var (name, spoken) in new[] { ("黑鎖(先躲)", "黑鎖"), ("大電（F2）", "大電"), ("左手(a(b))消技", "左手消技"), ("技能(沒關", "技能"), ("(全括)", ""), ("困拉黑球", "困拉黑球") })
+                if (BossSlot.Spoken(name) != spoken)
+                    throw new InvalidOperationException($"「{name}」應唸「{spoken}」，實際「{BossSlot.Spoken(name)}」");
         });
         Check("dialog source window", () => ShowAndSnap(new SourceWindowForm(tracker, IntPtr.Zero), "dlg-source"));
         Check("leveling math", () =>

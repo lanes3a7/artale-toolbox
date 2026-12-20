@@ -19,7 +19,7 @@ public sealed class BossSlot
     public BossSlot Clone() => (BossSlot)MemberwiseClone();
 }
 
-/// <summary>一組有名稱的倒數器設定（例如一隻 BOSS）：八個倒數器的啟用狀態、名稱、秒數、自動循環、語音，以及剩幾秒轉紅。</summary>
+/// <summary>一組有名稱的倒數器設定（例如一隻 BOSS）：1～10 個倒數器的啟用狀態、名稱、秒數、自動循環、語音，以及剩幾秒轉紅。</summary>
 public sealed class BossPreset : IPreset<BossPreset>
 {
     public string Name { get; set; } = "";
@@ -37,14 +37,14 @@ public sealed class BossPreset : IPreset<BossPreset>
 /// <summary>BOSS 技能冷卻計時器的設定，存在 %AppData%\ArtaleToolbox\boss-timer.json。</summary>
 public sealed class BossSettings : IFloatingSettings
 {
-    public const int MaxSlots = 8;
+    public const int MaxSlots = 10;
     public const string DefaultPresetName = "預設";
 
-    /// <summary>目前使用中的八個倒數器（套用方案時從方案複製過來）。</summary>
+    /// <summary>目前使用中的倒數器（1～10 個，套用方案時從方案複製過來）。</summary>
     public List<BossSlot> Slots { get; set; } = new();
     public int WarnSeconds { get; set; } = 30;
 
-    /// <summary>每個倒數器的重置鍵（含修飾鍵）。按鍵不隨方案切換，換方案時按鍵位置不變。</summary>
+    /// <summary>第 1～10 個倒數器的重置鍵（含修飾鍵），固定 10 個。按鍵不隨方案切換，換方案時按鍵位置不變。</summary>
     public List<Keys> Keys { get; set; } = new();
 
     public List<BossPreset> Presets { get; set; } = new();
@@ -55,7 +55,8 @@ public sealed class BossSettings : IFloatingSettings
     public int? WindowX { get; set; }
     public int? WindowY { get; set; }
 
-    public static Keys DefaultKey(int index) => System.Windows.Forms.Keys.Control | (System.Windows.Forms.Keys.D1 + index);
+    /// <summary>預設 Ctrl+1～Ctrl+9，第 10 個是 Ctrl+0。</summary>
+    public static Keys DefaultKey(int index) => System.Windows.Forms.Keys.Control | (System.Windows.Forms.Keys.D0 + (index + 1) % 10);
 
     public static BossSlot DefaultSlot(int index) => new() { Name = $"技能 {index + 1}", Seconds = 600, Enabled = index == 0 };
 
@@ -69,8 +70,8 @@ public sealed class BossSettings : IFloatingSettings
         Save();
     }
 
-    /// <summary>補齊八個倒數器與按鍵、修正手改過的值，沒有方案時用目前的設定建一個。</summary>
-    private void Normalize()
+    /// <summary>整理倒數器數量、補齊 10 個按鍵、修正手改過的值，沒有方案時用目前的設定建一個。</summary>
+    internal void Normalize()
     {
         Slots ??= new();
         Keys ??= new();
@@ -98,14 +99,20 @@ public sealed class BossSettings : IFloatingSettings
     private static void FixSlots(List<BossSlot> slots)
     {
         slots.RemoveAll(s => s is null);
-        while (slots.Count < MaxSlots) slots.Add(DefaultSlot(slots.Count));
         if (slots.Count > MaxSlots) slots.RemoveRange(MaxSlots, slots.Count - MaxSlots);
+        // 舊版固定 5／8 個，會補上沒用到的預設倒數器：結尾沒啟用、內容也沒改過的拿掉，設定畫面只列真的有用的
+        while (slots.Count > 1 && IsUntouchedDefault(slots[^1], slots.Count - 1))
+            slots.RemoveAt(slots.Count - 1);
+        if (slots.Count == 0) slots.Add(DefaultSlot(0));
         for (int i = 0; i < slots.Count; i++)
         {
             if (string.IsNullOrWhiteSpace(slots[i].Name)) slots[i].Name = $"技能 {i + 1}";
             slots[i].Seconds = Math.Clamp(slots[i].Seconds, 1, MaxSeconds);
         }
     }
+
+    private static bool IsUntouchedDefault(BossSlot s, int index) =>
+        !s.Enabled && !s.Loop && !s.Voice && s.Seconds == 600 && s.Name == DefaultSlot(index).Name;
 
     public const int MaxSeconds = 24 * 3600 - 1;
 

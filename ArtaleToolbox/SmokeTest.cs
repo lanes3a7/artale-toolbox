@@ -322,6 +322,29 @@ internal static class SmokeTest
         Check("dialog respawn timing", () => ShowAndSnap(new Tools.RespawnTimer.SettingsForm(respawn), "dlg-respawn-timing"));
         Check("dialog tracker keys", () => ShowAndSnap(new TrackerKeysForm(tracker, respawn), "dlg-tracker-keys"));
         Check("dialog boss", () => ShowAndSnap(new BossSettingsForm(boss), "dlg-boss"));
+        Check("boss slots", () =>
+        {
+            BossSlot On(string name) => new() { Name = name, Seconds = 30, Enabled = true };
+            BossSlot Edited(BossSlot s) { s.Seconds = 45; return s; } // 沒啟用但時間改過：保留
+            List<BossSlot> Fixed(params BossSlot[] slots)
+            {
+                var b = new BossSettings { Slots = slots.ToList() };
+                b.Normalize();
+                return b.Slots;
+            }
+            // 舊版補上的沒用到的預設倒數器（結尾、沒啟用、沒改過）拿掉；中間的、改過的保留；最多 10 個
+            if (Fixed(On("A"), BossSettings.DefaultSlot(1), BossSettings.DefaultSlot(2)).Count != 1
+                || Fixed(On("A"), BossSettings.DefaultSlot(1), On("C")).Count != 3
+                || Fixed(On("A"), Edited(BossSettings.DefaultSlot(1))).Count != 2
+                || Fixed(Enumerable.Range(0, 12).Select(i => On($"S{i}")).ToArray()).Count != BossSettings.MaxSlots
+                || Fixed().Count != 1)
+                throw new InvalidOperationException("倒數器數量整理錯誤");
+            var full = new BossSettings { Slots = Enumerable.Range(0, BossSettings.MaxSlots).Select(i => On($"技能 {i + 1}")).ToList() };
+            full.Normalize();
+            if (full.Keys.Count != BossSettings.MaxSlots || full.Keys[9] != (Keys.Control | Keys.D0))
+                throw new InvalidOperationException("重置鍵應固定 10 個，第 10 個是 Ctrl+0");
+            ShowAndSnap(new BossSettingsForm(full), "dlg-boss-full");
+        });
         Check("dialog source window", () => ShowAndSnap(new SourceWindowForm(tracker, IntPtr.Zero), "dlg-source"));
         Check("leveling math", () =>
         {

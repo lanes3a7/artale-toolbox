@@ -7,7 +7,7 @@ using ArtaleToolbox.Tools.RespawnTimer;
 namespace ArtaleToolbox.Tools.BossTimer;
 
 /// <summary>
-/// BOSS 技能冷卻計時浮窗：最多八個倒數器（每個對應一個技能），各自有重置鍵。
+/// BOSS 技能冷卻計時浮窗：最多十個倒數器（每個對應一個技能），各自有重置鍵。
 /// 看到 BOSS 放技能時按重置鍵，從冷卻秒數重新倒數；勾了自動循環的倒數器時間到會自動重來。
 /// 浮窗高度隨啟用的倒數器數量變化。左鍵拖曳移動，右鍵開選單。
 /// </summary>
@@ -46,7 +46,7 @@ public sealed class BossForm : FloatingToolForm
     private void BuildResetItems()
     {
         _resetMenu.DropDownItems.Clear();
-        for (int i = 0; i < BossSettings.MaxSlots; i++)
+        for (int i = 0; i < _settings.Slots.Count; i++)
         {
             if (!_settings.Slots[i].Enabled)
                 continue;
@@ -71,8 +71,8 @@ public sealed class BossForm : FloatingToolForm
     private void SettingsChanged()
     {
         for (int i = 0; i < BossSettings.MaxSlots; i++)
-            if (!_settings.Slots[i].Enabled)
-                _startedAt[i] = null;
+            if (i >= _settings.Slots.Count || !_settings.Slots[i].Enabled)
+                _startedAt[i] = null; // 停用或被拿掉的倒數器
         SetLogicalSize(CurrentSize());
         Render();
     }
@@ -82,7 +82,7 @@ public sealed class BossForm : FloatingToolForm
     protected override void OnHotkey(Keys key)
     {
         bool hit = false;
-        for (int i = 0; i < BossSettings.MaxSlots; i++)
+        for (int i = 0; i < _settings.Slots.Count; i++)
         {
             if (_settings.Slots[i].Enabled && _settings.Keys[i] == key)
             {
@@ -106,7 +106,7 @@ public sealed class BossForm : FloatingToolForm
     {
         var rows = new List<BossRow>();
         bool counting = false;
-        for (int i = 0; i < BossSettings.MaxSlots; i++)
+        for (int i = 0; i < _settings.Slots.Count; i++)
         {
             var slot = _settings.Slots[i];
             if (!slot.Enabled)

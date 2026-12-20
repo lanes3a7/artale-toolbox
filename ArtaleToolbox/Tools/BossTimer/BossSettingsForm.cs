@@ -3,9 +3,10 @@ using ArtaleToolbox.Common;
 namespace ArtaleToolbox.Tools.BossTimer;
 
 /// <summary>
-/// BOSS 技能計時設定：方案、八個倒數器（啟用、名稱、冷卻時間、自動循環、語音、重置鍵）、剩幾秒轉紅。
+/// BOSS 技能計時設定：方案、1～10 個倒數器（啟用、名稱、冷卻時間、自動循環、語音、重置鍵）、剩幾秒轉紅。
+/// 只列出用到的倒數器，最後一個下面的「新增技能」再多一個。
 /// <para>
-/// 方案包含倒數器的啟用狀態、名稱、時間、自動循環與轉紅秒數；重置鍵不隨方案變，固定對應第 1～5 個倒數器。
+/// 方案包含倒數器的啟用狀態、名稱、時間、自動循環與轉紅秒數；重置鍵不隨方案變，固定對應第 1～10 個倒數器。
 /// 方案列見 <see cref="PresetPicker{T}"/>：按「確定」套用選到的方案並把欄位存回這個方案，按「取消」全部不算。
 /// </para>
 /// </summary>
@@ -20,6 +21,15 @@ public sealed class BossSettingsForm : ToolDialog
         public readonly CheckBox Loop = new() { AutoSize = true, Anchor = AnchorStyles.None, Margin = new Padding(6, 6, 6, 3) };
         public readonly CheckBox Voice = new() { AutoSize = true, Anchor = AnchorStyles.None, Margin = new Padding(6, 6, 6, 3) };
         public readonly KeyCaptureButton Key = new() { Width = 120, Height = 28 };
+        public readonly Label MinuteUnit = new() { Text = "分", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 8, 4, 3) };
+        public readonly Label SecondUnit = new() { Text = "秒", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 8, 10, 3) };
+
+        public Control[] Controls => new Control[] { Enabled, Name, Minutes, MinuteUnit, Seconds, SecondUnit, Loop, Voice, Key };
+
+        public bool Shown
+        {
+            set { foreach (var c in Controls) c.Visible = value; }
+        }
 
         public int TotalSeconds => (int)Minutes.Value * 60 + (int)Seconds.Value;
 
@@ -30,6 +40,8 @@ public sealed class BossSettingsForm : ToolDialog
     private readonly BossSettings _settings;
     private readonly PresetPicker<BossPreset> _presets;
     private readonly SlotRow[] _rows = Enumerable.Range(0, BossSettings.MaxSlots).Select(_ => new SlotRow()).ToArray();
+    private readonly Button _add = new() { Text = "＋ 新增技能", AutoSize = true, Margin = new Padding(3, 4, 3, 0) };
+    private int _count; // 目前列出的倒數器數量
     private readonly NumericUpDown _warn = new() { Minimum = 0, Maximum = 3600, Width = 70, TextAlign = HorizontalAlignment.Right, Anchor = AnchorStyles.Left };
 
     public BossSettingsForm(BossSettings settings) : base("BOSS 技能計時設定")
@@ -45,16 +57,12 @@ public sealed class BossSettingsForm : ToolDialog
             var row = _rows[i];
             row.Key.Key = settings.Keys[i];
             row.Enabled.CheckedChanged += (_, _) => row.SyncEnabled();
-            grid.Controls.Add(row.Enabled);
-            grid.Controls.Add(row.Name);
-            grid.Controls.Add(row.Minutes);
-            grid.Controls.Add(new Label { Text = "分", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 8, 4, 3) });
-            grid.Controls.Add(row.Seconds);
-            grid.Controls.Add(new Label { Text = "秒", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 8, 10, 3) });
-            grid.Controls.Add(row.Loop);
-            grid.Controls.Add(row.Voice);
-            grid.Controls.Add(row.Key);
+            grid.Controls.AddRange(row.Controls);
         }
+        // 「新增技能」放在最後一個倒數器下面（隱藏的列不佔空間，所以按鈕一直緊接在最後一個之後）
+        grid.Controls.Add(_add);
+        grid.SetColumnSpan(_add, 3);
+        _add.Click += (_, _) => AddSlot();
 
         var warnRow = Row(FieldLabel("剩幾秒轉紅"), _warn, FieldLabel("秒"));
         warnRow.Margin = new Padding(0, 6, 0, 0);
@@ -65,15 +73,42 @@ public sealed class BossSettingsForm : ToolDialog
             name => new BossPreset { Name = name }, StoreValues, ShowValues, () => ValidateRows(checkKeys: false));
 
         SetContent(_presets, grid, warnRow, HintLabel(
-            "每個倒數器對應 BOSS 的一個技能，勾選要用的（最多八個），浮窗會依啟用的數量調整高度。\n" +
+            "每個倒數器對應 BOSS 的一個技能，勾選要用的，按「新增技能」可以再多一個（最多十個），浮窗會依啟用的數量調整高度。\n" +
             "看到 BOSS 放技能時按重置鍵，從冷卻時間重新倒數；勾「自動循環」的倒數器時間到會自動重來，\n" +
             "適合固定間隔施放的技能。" + KeyCaptureButton.Hint + "\n" +
             "勾「語音」的倒數器轉紅時會唸出「X秒後＋名稱」（例如「30秒後技能 1」），使用 Windows 內建的中文語音；轉紅秒數設 0 時不會唸。\n" +
             "方案會記住倒數器的啟用、名稱、時間、自動循環、語音與轉紅秒數；重置鍵固定，不隨方案改變。"));
     }
 
+    /// <summary>列出前 count 個倒數器，其餘隱藏；滿 10 個時「新增技能」變灰。</summary>
+    private void ShowCount(int count)
+    {
+        _count = Math.Clamp(count, 1, _rows.Length);
+        for (int i = 0; i < _rows.Length; i++)
+            _rows[i].Shown = i < _count;
+        _add.Enabled = _count < _rows.Length;
+    }
+
+    private void AddSlot()
+    {
+        if (_count >= _rows.Length)
+            return;
+        var row = _rows[_count];
+        var slot = BossSettings.DefaultSlot(_count);
+        row.Name.Text = slot.Name;
+        row.Minutes.Value = slot.Seconds / 60;
+        row.Seconds.Value = slot.Seconds % 60;
+        row.Loop.Checked = row.Voice.Checked = false;
+        row.Enabled.Checked = true; // 新增就是要用，直接啟用
+        row.SyncEnabled();
+        ShowCount(_count + 1);
+        row.Name.Focus();
+        row.Name.SelectAll();
+    }
+
     private void ShowValues(BossPreset p)
     {
+        ShowCount(p.Slots.Count);
         for (int i = 0; i < _rows.Length; i++)
         {
             var slot = i < p.Slots.Count ? p.Slots[i] : BossSettings.DefaultSlot(i);
@@ -92,7 +127,7 @@ public sealed class BossSettingsForm : ToolDialog
 
     private void StoreValues(BossPreset p)
     {
-        p.Slots = _rows.Select((row, i) => new BossSlot
+        p.Slots = _rows.Take(_count).Select((row, i) => new BossSlot
         {
             Enabled = row.Enabled.Checked,
             Loop = row.Loop.Checked,
@@ -106,7 +141,7 @@ public sealed class BossSettingsForm : ToolDialog
     /// <summary>檢查啟用中的倒數器；有問題時顯示訊息並回傳 false。</summary>
     private bool ValidateRows(bool checkKeys)
     {
-        var enabled = _rows.Select((row, i) => (row, i)).Where(x => x.row.Enabled.Checked).ToList();
+        var enabled = _rows.Take(_count).Select((row, i) => (row, i)).Where(x => x.row.Enabled.Checked).ToList();
         foreach (var (row, i) in enabled)
             if (row.TotalSeconds <= 0)
                 return Warn($"第 {i + 1} 個倒數器「{row.Name.Text.Trim()}」的時間不能是 0。");

@@ -6,7 +6,7 @@ namespace ArtaleToolbox.Tools.BossTimer;
 public sealed class BossTimerTool : ITool
 {
     public string Name => "BOSS 技能計時";
-    public string Description => "幫 BOSS 的技能冷卻計時：最多八個倒數器，各自的按鍵與秒數，可自動循環。";
+    public string Description => "幫 BOSS 的技能冷卻計時：最多十個倒數器，各自的按鍵與秒數，可自動循環。";
 
     public Form CreateWindow() => new BossForm();
 

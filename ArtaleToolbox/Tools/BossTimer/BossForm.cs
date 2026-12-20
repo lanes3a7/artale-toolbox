@@ -7,7 +7,7 @@ using ArtaleToolbox.Tools.RespawnTimer;
 namespace ArtaleToolbox.Tools.BossTimer;
 
 /// <summary>
-/// BOSS 技能冷卻計時浮窗：最多五個倒數器（每個對應一個技能），各自有重置鍵。
+/// BOSS 技能冷卻計時浮窗：最多八個倒數器（每個對應一個技能），各自有重置鍵。
 /// 看到 BOSS 放技能時按重置鍵，從冷卻秒數重新倒數；勾了自動循環的倒數器時間到會自動重來。
 /// 浮窗高度隨啟用的倒數器數量變化。左鍵拖曳移動，右鍵開選單。
 /// </summary>

@@ -3,7 +3,7 @@ using ArtaleToolbox.Common;
 namespace ArtaleToolbox.Tools.BossTimer;
 
 /// <summary>
-/// BOSS 技能計時設定：方案、五個倒數器（啟用、名稱、冷卻時間、自動循環、語音、重置鍵）、剩幾秒轉紅。
+/// BOSS 技能計時設定：方案、八個倒數器（啟用、名稱、冷卻時間、自動循環、語音、重置鍵）、剩幾秒轉紅。
 /// <para>
 /// 方案包含倒數器的啟用狀態、名稱、時間、自動循環與轉紅秒數；重置鍵不隨方案變，固定對應第 1～5 個倒數器。
 /// 方案列見 <see cref="PresetPicker{T}"/>：按「確定」套用選到的方案並把欄位存回這個方案，按「取消」全部不算。
@@ -65,7 +65,7 @@ public sealed class BossSettingsForm : ToolDialog
             name => new BossPreset { Name = name }, StoreValues, ShowValues, () => ValidateRows(checkKeys: false));
 
         SetContent(_presets, grid, warnRow, HintLabel(
-            "每個倒數器對應 BOSS 的一個技能，勾選要用的（最多五個），浮窗會依啟用的數量調整高度。\n" +
+            "每個倒數器對應 BOSS 的一個技能，勾選要用的（最多八個），浮窗會依啟用的數量調整高度。\n" +
             "看到 BOSS 放技能時按重置鍵，從冷卻時間重新倒數；勾「自動循環」的倒數器時間到會自動重來，\n" +
             "適合固定間隔施放的技能。" + KeyCaptureButton.Hint + "\n" +
             "勾「語音」的倒數器轉紅時會唸出「X秒後＋名稱」（例如「30秒後技能 1」），使用 Windows 內建的中文語音；轉紅秒數設 0 時不會唸。\n" +

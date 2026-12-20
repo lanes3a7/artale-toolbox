@@ -19,7 +19,7 @@ public sealed class BossSlot
     public BossSlot Clone() => (BossSlot)MemberwiseClone();
 }
 
-/// <summary>一組有名稱的倒數器設定（例如一隻 BOSS）：五個倒數器的啟用狀態、名稱、秒數、自動循環、語音，以及剩幾秒轉紅。</summary>
+/// <summary>一組有名稱的倒數器設定（例如一隻 BOSS）：八個倒數器的啟用狀態、名稱、秒數、自動循環、語音，以及剩幾秒轉紅。</summary>
 public sealed class BossPreset : IPreset<BossPreset>
 {
     public string Name { get; set; } = "";
@@ -37,10 +37,10 @@ public sealed class BossPreset : IPreset<BossPreset>
 /// <summary>BOSS 技能冷卻計時器的設定，存在 %AppData%\ArtaleToolbox\boss-timer.json。</summary>
 public sealed class BossSettings : IFloatingSettings
 {
-    public const int MaxSlots = 5;
+    public const int MaxSlots = 8;
     public const string DefaultPresetName = "預設";
 
-    /// <summary>目前使用中的五個倒數器（套用方案時從方案複製過來）。</summary>
+    /// <summary>目前使用中的八個倒數器（套用方案時從方案複製過來）。</summary>
     public List<BossSlot> Slots { get; set; } = new();
     public int WarnSeconds { get; set; } = 30;
 
@@ -69,7 +69,7 @@ public sealed class BossSettings : IFloatingSettings
         Save();
     }
 
-    /// <summary>補齊五個倒數器與按鍵、修正手改過的值，沒有方案時用目前的設定建一個。</summary>
+    /// <summary>補齊八個倒數器與按鍵、修正手改過的值，沒有方案時用目前的設定建一個。</summary>
     private void Normalize()
     {
         Slots ??= new();
